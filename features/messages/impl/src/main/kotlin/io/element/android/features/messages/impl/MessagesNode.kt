@@ -147,6 +147,8 @@ class MessagesNode(
 
         fun navigateToThreadsList()
 
+        fun navigateToMessageSearch()
+
         fun navigateToAvatarPreview(username: String, avatarUrl: String)
     }
 
@@ -349,6 +351,7 @@ class MessagesNode(
                 },
                 composerEmojiPicker = composerEmojiPickerContent(state.composerState, emojiPickerRenderer),
                 onThreadsListClick = callback::navigateToThreadsList,
+                onSearchClick = callback::navigateToMessageSearch,
             )
             roomMemberModerationRenderer.Render(
                 state = state.roomMemberModerationState,

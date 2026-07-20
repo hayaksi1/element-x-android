@@ -46,5 +46,6 @@ internal fun MessagesViewWithIdentityChangePreview(
         customReactionBottomSheet = {},
         composerEmojiPicker = {},
         onThreadsListClick = {},
+        onSearchClick = {},
     )
 }
