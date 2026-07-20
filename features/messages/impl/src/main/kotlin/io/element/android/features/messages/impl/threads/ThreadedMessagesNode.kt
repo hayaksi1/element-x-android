@@ -360,6 +360,7 @@ class ThreadedMessagesNode(
                     },
                     composerEmojiPicker = composerEmojiPickerContent(state.composerState, emojiPickerRenderer),
                     onThreadsListClick = {},
+                    onSearchClick = {},
                 )
 
                 roomMemberModerationRenderer.Render(

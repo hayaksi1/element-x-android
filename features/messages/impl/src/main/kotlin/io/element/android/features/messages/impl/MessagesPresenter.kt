@@ -193,6 +193,7 @@ class MessagesPresenter(
         }
 
         val canOpenThreadList by featureFlagService.isFeatureEnabledFlow(FeatureFlags.Threads).collectAsState(initial = false)
+        val canSearch by featureFlagService.isFeatureEnabledFlow(FeatureFlags.MessageSearch).collectAsState(initial = false)
         val isCurrentlySharingLiveLocationInRoom by remember { liveLocationShareManager.isCurrentlySharing(room.roomId) }.collectAsState()
 
         val userEventPermissions by room.userEventPermissionsAsState()
@@ -372,6 +373,7 @@ class MessagesPresenter(
             showLiveLocationShareBanner = isCurrentlySharingLiveLocationInRoom &&
                 timelineState.timelineMode !is Timeline.Mode.Thread &&
                 !timelineState.isSelectionModeActive,
+            canSearch = canSearch,
             redactEventAction = redactEventAction.value,
             eventSink = ::handleEvent,
         )
