@@ -79,6 +79,9 @@ private object HtmlToDomCleaner {
             "em",
             "u",
             "del",
+            // Strikethrough aliases, normalised to `del` in [document]
+            "s",
+            "strike",
             "code",
             "ul",
             "ol",
@@ -103,6 +106,8 @@ private object HtmlToDomCleaner {
 /** Custom Html to DOM parser, based on the one included in the rich text editor library. */
 private object CustomHtmlToDomParser {
     fun document(html: String): Document {
-        return Jsoup.parse(HtmlToDomCleaner.clean(html))
+        return Jsoup.parse(HtmlToDomCleaner.clean(html)).also { document ->
+            document.select("s, strike").forEach { it.tagName("del") }
+        }
     }
 }
