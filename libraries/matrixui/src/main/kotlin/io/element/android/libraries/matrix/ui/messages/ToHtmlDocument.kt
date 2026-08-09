@@ -67,7 +67,22 @@ private fun fixMentions(
 private object HtmlToDomCleaner {
     fun clean(html: String): String {
         val outputSettings = OutputSettings().prettyPrint(false).indentAmount(0)
-        return Jsoup.clean(html, "", safeList, outputSettings)
+        return Jsoup.clean(html.withHeadingsAsBoldParagraphs(), "", safeList, outputSettings)
+    }
+
+    private fun String.withHeadingsAsBoldParagraphs(): String {
+        val document = Jsoup.parseBodyFragment(this)
+        val headings = document.select("h1, h2, h3, h4, h5, h6")
+        if (headings.isEmpty()) return this
+        for (heading in headings) {
+            val bold = document.createElement("b")
+            for (child in heading.childNodes().toList()) {
+                bold.appendChild(child)
+            }
+            heading.appendChild(bold)
+            heading.tagName("p")
+        }
+        return document.body().html()
     }
 
     private val safeList = Safelist()
