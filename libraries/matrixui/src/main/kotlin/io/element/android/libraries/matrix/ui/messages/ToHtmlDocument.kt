@@ -79,7 +79,6 @@ private object HtmlToDomCleaner {
             "em",
             "u",
             "del",
-            // Strikethrough aliases, normalised to `del` in [document]
             "s",
             "strike",
             "code",
