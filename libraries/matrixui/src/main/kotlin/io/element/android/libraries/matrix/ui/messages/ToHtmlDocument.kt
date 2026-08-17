@@ -67,7 +67,18 @@ private fun fixMentions(
 private object HtmlToDomCleaner {
     fun clean(html: String): String {
         val outputSettings = OutputSettings().prettyPrint(false).indentAmount(0)
-        return Jsoup.clean(html, "", safeList, outputSettings)
+        return Jsoup.clean(html.withSummariesAsParagraphs(), "", safeList, outputSettings)
+    }
+
+    /**
+     * `summary` is not in [safeList], so its content would be merged into the text of the
+     * surrounding `details`. Turn it into a paragraph, which is the closest supported tag.
+     */
+    private fun String.withSummariesAsParagraphs(): String {
+        if (!contains("<summary", ignoreCase = true)) return this
+        val body = Jsoup.parseBodyFragment(this).body()
+        body.getElementsByTag("summary").forEach { it.tagName("p") }
+        return body.html()
     }
 
     private val safeList = Safelist()
