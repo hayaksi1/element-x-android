@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyLayoutScrollScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -74,6 +75,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -88,6 +90,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withStarted
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.features.messages.impl.R
 import io.element.android.features.messages.impl.crypto.sendfailure.resolve.ResolveVerifiedUserSendFailureView
 import io.element.android.features.messages.impl.timeline.components.FloatingDateBadgeOverlay
 import io.element.android.features.messages.impl.timeline.components.TimelineItemRow
@@ -114,6 +117,7 @@ import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.utils.animateScrollToItemCenter
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.testtags.TestTag
@@ -121,6 +125,8 @@ import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.testtags.testTag
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.wysiwyg.link.Link
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.delay
@@ -212,6 +218,8 @@ fun TimelineView(
         state.eventSink(TimelineEvent.ToggleSelection(eventId))
     }
 
+    val isEmptyThread = state.timelineMode is Timeline.Mode.Thread && !state.hasAnyEvent
+
     // Animate alpha when timeline is first displayed, to avoid flashes or glitching when viewing rooms
     AnimatedVisibility(visible = true, enter = fadeIn()) {
         val composeLocalTimelineEventRendererConfig = remember(
@@ -263,7 +271,7 @@ fun TimelineView(
                     contentType = { _, timelineItem -> timelineItem.contentType() },
                     key = { _, timelineItem -> timelineItem.identifier() },
                 ) { index, timelineItem ->
-                    val rowModifier = if (state.areTimelineAnimationsEnabled) {
+                    val animationModifier = if (state.areTimelineAnimationsEnabled) {
                         Modifier.animateTimelineItem(
                             scope = this,
                             animationScope = itemAnimationScope,
@@ -274,6 +282,13 @@ fun TimelineView(
                         )
                     } else {
                         Modifier
+                    }
+                    val rowModifier = if (isEmptyThread) {
+                        animationModifier
+                            .fillParentMaxHeight()
+                            .wrapContentHeight(Alignment.CenterVertically)
+                    } else {
+                        animationModifier
                     }
                     val failedLoadingIndicator = ((timelineItem as? TimelineItem.Virtual)?.model as? TimelineItemLoadingIndicatorModel)
                         ?.takeIf { it.direction in state.paginationFailures }
@@ -321,6 +336,21 @@ fun TimelineView(
                         )
                     }
                 }
+            }
+
+            AnimatedVisibility(
+                visible = isEmptyThread && state.timelineItems.isEmpty(),
+                modifier = Modifier.align(Alignment.Center),
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                Text(
+                    text = stringResource(R.string.screen_room_timeline_empty_thread),
+                    modifier = Modifier.padding(horizontal = 32.dp),
+                    style = ElementTheme.typography.fontBodyMdRegular,
+                    color = ElementTheme.colors.textSecondary,
+                    textAlign = TextAlign.Center,
+                )
             }
 
             FocusRequestStateView(
@@ -888,6 +918,47 @@ private fun TimelineViewWithReadMarker(
             onJoinCallClick = { },
         )
     }
+}
+
+@Composable
+private fun TimelineViewInThread(
+    timelineItems: ImmutableList<TimelineItem>,
+    paginationFailures: ImmutableSet<Timeline.PaginationDirection> = persistentSetOf(),
+) {
+    CompositionLocalProvider(
+        LocalTimelineItemPresenterFactories provides aFakeTimelineItemPresenterFactories(),
+    ) {
+        TimelineView(
+            state = aTimelineState(
+                timelineItems = timelineItems,
+                timelineMode = Timeline.Mode.Thread(ThreadId("\$aThreadId")),
+                paginationFailures = paginationFailures,
+            ),
+            timelineProtectionState = aTimelineProtectionState(),
+            onUserDataClick = {},
+            onLinkClick = {},
+            onContentClick = {},
+            onGalleryItemClick = { _, _ -> },
+            onMessageLongClick = {},
+            onSwipeToReply = {},
+            onReactionClick = { _, _ -> },
+            onReactionLongClick = { _, _ -> },
+            onMoreReactionsClick = {},
+            onReadReceiptClick = {},
+            onJoinCallClick = {},
+        )
+    }
+}
+
+@PreviewsDayNight
+@Composable
+internal fun TimelineViewInThreadPreview(
+    @PreviewParameter(ThreadTimelinePreviewStatePreviewParam::class) state: ThreadTimelinePreviewState
+) = ElementPreview {
+    TimelineViewInThread(
+        timelineItems = state.timelineItems,
+        paginationFailures = state.paginationFailures,
+    )
 }
 
 @PreviewsDayNight
