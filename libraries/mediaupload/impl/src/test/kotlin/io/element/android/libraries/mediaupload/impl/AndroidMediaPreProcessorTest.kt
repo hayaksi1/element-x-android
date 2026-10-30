@@ -84,7 +84,6 @@ class AndroidMediaPreProcessorTest : RobolectricTest() {
     private suspend fun TestScope.process(
         asset: Asset,
         mediaOptimizationConfig: MediaOptimizationConfig,
-        mimeType: String = asset.mimeType,
         sdkIntVersion: Int = Build.VERSION_CODES.P,
         mimeType: String = asset.mimeType,
     ): MediaUploadInfo {
