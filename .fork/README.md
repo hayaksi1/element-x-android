@@ -119,11 +119,10 @@ therefore fast-forwards, and a plain `git push` is enough — which matters, bec
 plain push *fails loudly* if that assumption ever breaks, where `--force-with-lease`
 would have swallowed the signal.
 
-Every successful publish is tagged `sync/<YYYYMMDD-HHMM>`. **That tag is the rollback
+Every successful publish is tagged `sync/<YYYYMMDD-HHMM>`, in the local clone only: tags are never pushed. **That tag is the rollback
 point** — an immutable ref at a `master` tip that passed every gate.
 
 ```bash
-git fetch origin --tags
 git tag --list 'sync/*' --sort=-creatordate | head      # pick the last good build
 
 GOOD=sync/<YYYYMMDD-HHMM>

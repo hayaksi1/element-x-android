@@ -263,8 +263,9 @@ rc=0; publish_ff "$TS3" >/dev/null 2>&1 || rc=$?
 eq "with no flags publish_ff returns 0" "$rc" "0"
 eq "with no flags origin/master advanced to the grafted tip" \
    "$(git --git-dir="$T/divergent/origin.git" rev-parse master)" "$GOOD"
-eq "with no flags the sync tag was pushed" \
-   "$(git --git-dir="$T/divergent/origin.git" rev-parse "sync/$TS3^{commit}")" "$GOOD"
+eq "with no flags the sync tag exists locally" "$(git rev-parse "sync/$TS3^{commit}")" "$GOOD"
+eq "with no flags the sync tag was NOT pushed" \
+   "$(git --git-dir="$T/divergent/origin.git" for-each-ref refs/tags | wc -l | tr -d ' ')" "0"
 
 ###############################################################################
 hdr "case 8: graft refuses when master is not at HEAD (precondition guard)"
