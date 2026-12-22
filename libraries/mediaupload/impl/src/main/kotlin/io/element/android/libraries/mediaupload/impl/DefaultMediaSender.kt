@@ -323,6 +323,12 @@ class DefaultMediaSender(
             Timeline.Mode.Media -> block(room.liveTimeline)
         }
     }
+
+    override fun cancelOngoingUploads() {
+        Timber.d("Cancelling ${ongoingUploadJobs.size} ongoing upload(s)")
+        ongoingUploadJobs.values.forEach { it.cancel() }
+        ongoingUploadJobs.clear()
+    }
 }
 
 private fun mediaId(uri: Uri?): String = uri?.path.orEmpty().hash()
