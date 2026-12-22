@@ -44,7 +44,6 @@ import io.element.android.libraries.matrix.api.timeline.item.event.FormattedBody
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageFormat
 import io.element.android.libraries.matrix.api.timeline.item.event.toEventOrTransactionId
 import io.element.android.libraries.matrix.ui.messages.toHtmlDocument
-import io.element.android.libraries.matrix.ui.messages.withHeadingsAsBoldParagraphs
 import io.element.android.libraries.mediaviewer.api.MediaViewerEntryPoint
 import io.element.android.libraries.mediaviewer.api.local.LocalMedia
 import io.element.android.libraries.mediaviewer.impl.R
@@ -229,7 +228,7 @@ class MediaViewerPresenter(
         val htmlCaption = mediaInfo.htmlCaption ?: return this
         val formattedCaption = formattedCaptions.getOrPut(htmlCaption) {
             htmlCaption.toHtmlDocument()
-                ?.let { htmlConverterProvider.provide().fromDocumentToSpans(it.withHeadingsAsBoldParagraphs()) }
+                ?.let { htmlConverterProvider.provide().fromDocumentToSpans(it) }
                 ?.let { textPillificator.pillify(it) }
                 ?.safeLinkify()
         }

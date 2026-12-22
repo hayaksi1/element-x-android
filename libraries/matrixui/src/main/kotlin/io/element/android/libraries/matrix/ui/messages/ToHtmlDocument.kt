@@ -66,9 +66,9 @@ private fun fixMentions(
 }
 
 /**
- * Returns this [Document] with its headings turned into bold paragraphs, for the consumers which would otherwise merge a heading with the text following it.
+ * Returns this [Document] with its headings turned into bold paragraphs, so that a plain text rendering does not merge a heading with the text following it.
  */
-fun Document.withHeadingsAsBoldParagraphs(): Document {
+internal fun Document.withHeadingsAsBoldParagraphs(): Document {
     if (select(HEADINGS_QUERY).isEmpty()) return this
     return clone().also { document ->
         for (heading in document.select(HEADINGS_QUERY)) {
