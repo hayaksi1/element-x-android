@@ -95,6 +95,10 @@ private fun Element.spanStyle(): SpanStyle? = when (tagName().lowercase()) {
     else -> null
 }
 
+private fun Node.isDirectlyFollowedByText(): Boolean {
+    return (nextSibling() as? TextNode)?.wholeText?.firstOrNull()?.isWhitespace() == false
+}
+
 private class AnnotatedTextNodeVisitor : NodeVisitor {
     private val builder = AnnotatedString.Builder()
     private var lastChar: Char? = null
@@ -140,6 +144,8 @@ private class AnnotatedTextNodeVisitor : NodeVisitor {
         }
         if (nodeIsBlockButNotLastOne(node) || nodeIsLineBreak(node)) {
             append("\n")
+        } else if (node is Element && node.isBlock && node.isDirectlyFollowedByText()) {
+            append(" ")
         }
     }
 
