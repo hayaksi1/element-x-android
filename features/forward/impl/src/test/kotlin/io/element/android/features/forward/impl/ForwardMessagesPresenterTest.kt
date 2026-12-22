@@ -25,6 +25,7 @@ import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -108,6 +109,31 @@ class ForwardMessagesPresenterTest {
             assertThat(awaitItem().forwardAction.isUninitialized()).isTrue()
             forwardEventsLambda.assertions().isCalledOnce()
             assertThat(timeline.closeCounter).isEqualTo(1)
+        }
+    }
+
+    @Test
+    fun `present - a forward in progress can be cancelled`() = runTest {
+        val forwardEventsLambda = lambdaRecorder { _: List<EventId>, _: List<RoomId> ->
+            Result.success(Unit)
+        }
+        val timeline = FakeTimeline().apply {
+            this.forwardEventsLambda = forwardEventsLambda
+        }
+        val room = FakeJoinedRoom(createTimelineResult = { Result.success(timeline) })
+        val presenter = createForwardMessagesPresenter(fakeRoom = room)
+        moleculeFlow(RecompositionMode.Immediate) {
+            presenter.present()
+        }.test {
+            skipItems(1)
+            presenter.onRoomSelected(listOf(aRoomSummary().roomId))
+            val forwardingState = awaitItem()
+            assertThat(forwardingState.forwardAction.isLoading()).isTrue()
+            forwardingState.eventSink(ForwardMessagesEvent.Cancel)
+            assertThat(awaitItem().forwardAction.isUninitialized()).isTrue()
+            advanceUntilIdle()
+            forwardEventsLambda.assertions().isNeverCalled()
+            ensureAllEventsConsumed()
         }
     }
 }
