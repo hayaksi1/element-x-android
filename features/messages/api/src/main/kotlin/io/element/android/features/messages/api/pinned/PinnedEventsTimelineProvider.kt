@@ -8,15 +8,12 @@
 
 package io.element.android.features.messages.api.pinned
 
-import io.element.android.libraries.matrix.api.timeline.TimelineProvider
 import kotlinx.coroutines.flow.Flow
 
 /**
- * A [TimelineProvider] whose active timeline holds the pinned events of the room, rather than its live events.
- *
- * It exists as its own type so that it can be injected where only the pinned timeline is wanted.
+ * Gives access to the pinned events of the room to the features which only need to know about them.
  */
-interface PinnedEventsTimelineProvider : TimelineProvider {
+interface PinnedEventsTimelineProvider {
     /**
      * How many of the room's pinned events the user can actually see, or `null` while that is not known yet.
      *
