@@ -66,6 +66,8 @@ fun aTimelineState(
     newEventState: NewEventState = NewEventState.None,
     selectionState: SelectionState = SelectionState.Disabled,
     useNewTimelineEventRenderer: Boolean = false,
+    timelineFontScale: Float = 1f,
+    areTimelineAnimationsEnabled: Boolean = false,
     eventSink: (TimelineEvent) -> Unit = {},
 ): TimelineState {
     val focusedEventId = timelineItems.filterIsInstance<TimelineItem.Event>().getOrNull(focusedEventIndex)?.eventId
@@ -90,6 +92,8 @@ fun aTimelineState(
         canJumpBack = canJumpBack,
         selectionState = selectionState,
         useNewTimelineEventRenderer = useNewTimelineEventRenderer,
+        timelineFontScale = timelineFontScale,
+        areTimelineAnimationsEnabled = areTimelineAnimationsEnabled,
         eventSink = eventSink,
     )
 }
@@ -106,7 +110,7 @@ internal fun aTimelineItemList(content: TimelineItemEventContent): ImmutableList
             isMine = false,
             content = content,
             groupPosition = TimelineItemGroupPosition.Middle,
-            sendState = LocalEventSendState.Failed.Unknown("Message failed to send"),
+            sendState = LocalEventSendState.Failed.Unknown("Message failed to send", isRecoverable = false),
         ),
         aTimelineItemEvent(
             isMine = false,
@@ -129,7 +133,7 @@ internal fun aTimelineItemList(content: TimelineItemEventContent): ImmutableList
             isMine = true,
             content = content,
             groupPosition = TimelineItemGroupPosition.Middle,
-            sendState = LocalEventSendState.Failed.Unknown("Message failed to send"),
+            sendState = LocalEventSendState.Failed.Unknown("Message failed to send", isRecoverable = false),
         ),
         aTimelineItemEvent(
             isMine = true,
@@ -176,7 +180,7 @@ internal fun aTimelineItemEvent(
         eventId = eventId,
         transactionId = transactionId,
         senderId = senderId,
-        senderAvatar = AvatarData(senderId.value, USER_NAME_SENDER, size = AvatarSize.TimelineSender),
+        senderAvatar = AvatarData(senderId.value, senderDisplayName, size = AvatarSize.TimelineSender),
         content = content,
         reactionsState = timelineItemReactions,
         readReceiptState = readReceiptState,
@@ -293,6 +297,7 @@ internal fun aTimelineRoomInfo(
     isDm: Boolean = false,
     renderReadReceipts: Boolean = true,
     userHasPermissionToSendMessage: Boolean = true,
+    userHasPermissionToSendReaction: Boolean = true,
     pinnedEventIds: List<EventId> = emptyList(),
     typingNotificationState: TypingNotificationState = aTypingNotificationState(),
     predecessorRoom: PredecessorRoom? = null,
@@ -302,7 +307,7 @@ internal fun aTimelineRoomInfo(
     renderReadReceipts = renderReadReceipts,
     name = name,
     userHasPermissionToSendMessage = userHasPermissionToSendMessage,
-    userHasPermissionToSendReaction = true,
+    userHasPermissionToSendReaction = userHasPermissionToSendReaction,
     roomCallState = aStandByCallState(),
     pinnedEventIds = pinnedEventIds.toImmutableList(),
     typingNotificationState = typingNotificationState,
