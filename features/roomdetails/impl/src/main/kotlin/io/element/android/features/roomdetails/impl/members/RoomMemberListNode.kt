@@ -83,7 +83,8 @@ class RoomMemberListNode(
                     is ModerationAction.DisplayProfile -> openRoomMemberDetails(target.userId)
                     ModerationAction.KickUser,
                     ModerationAction.BanUser,
-                    ModerationAction.UnbanUser -> state.moderationState.eventSink(RoomMemberModerationEvent.ProcessAction(action, target))
+                    ModerationAction.UnbanUser,
+                    is ModerationAction.ChangeRole -> state.moderationState.eventSink(RoomMemberModerationEvent.ProcessAction(action, target))
                 }
             },
             onAvatarClick = { user ->
