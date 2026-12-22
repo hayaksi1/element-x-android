@@ -25,6 +25,7 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import io.element.android.features.messages.impl.attachments.Attachment
+import io.element.android.features.messages.impl.attachments.AttachmentCaptionHandOver
 import io.element.android.features.messages.impl.attachments.preview.imageeditor.AttachmentImageEditor
 import io.element.android.features.messages.impl.attachments.preview.imageeditor.AttachmentImageEditorState
 import io.element.android.features.messages.impl.attachments.preview.imageeditor.AttachmentImageEdits
@@ -66,13 +67,15 @@ import java.io.File
 class AttachmentsPreviewPresenter(
     @Assisted private val attachments: ImmutableList<Attachment>,
     @Assisted private val onDoneListener: OnDoneListener,
-    @Assisted timelineMode: Timeline.Mode,
+    @Assisted private val timelineMode: Timeline.Mode,
     @Assisted private val inReplyToEventId: EventId?,
+    @Assisted private val caption: String?,
     mediaSenderFactory: MediaSenderFactory,
     private val mentionLinkBuilder: MentionLinkBuilder,
     private val outgoingFiles: OutgoingFiles,
     private val temporaryUriDeleter: TemporaryUriDeleter,
     private val attachmentImageEditor: AttachmentImageEditor,
+    private val attachmentCaptionHandOver: AttachmentCaptionHandOver,
     private val mediaOptimizationSelectorPresenterFactory: MediaOptimizationSelectorPresenter.Factory,
     private val videoCompressionPresetSelector: VideoCompressionPresetSelector,
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
@@ -86,6 +89,7 @@ class AttachmentsPreviewPresenter(
             timelineMode: Timeline.Mode,
             onDoneListener: OnDoneListener,
             inReplyToEventId: EventId?,
+            caption: String?,
         ): AttachmentsPreviewPresenter
     }
 
@@ -109,7 +113,7 @@ class AttachmentsPreviewPresenter(
         var displayImageEditError by remember { mutableStateOf(false) }
         var editedTempFiles by remember { mutableStateOf<Map<Int, File>>(emptyMap()) }
 
-        val markdownTextEditorState = rememberMarkdownTextEditorState(initialText = null, initialFocus = false)
+        val markdownTextEditorState = rememberMarkdownTextEditorState(initialText = caption, initialFocus = false)
         val textEditorState by rememberUpdatedState(
             TextEditorState.Markdown(markdownTextEditorState, isRoomEncrypted = null)
         )
@@ -561,6 +565,9 @@ class AttachmentsPreviewPresenter(
         }
     }.fold(
         onSuccess = {
+            if (this.caption != null) {
+                attachmentCaptionHandOver.onSent(timelineMode)
+            }
             sendActionState.value = SendActionState.Done
             onDoneListener()
         },

@@ -43,6 +43,7 @@ import io.element.android.libraries.matrix.api.permalink.MentionLinkBuilder
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.test.A_CAPTION
+import io.element.android.libraries.matrix.test.A_THREAD_ID
 import io.element.android.libraries.matrix.test.media.FakeMediaUploadHandler
 import io.element.android.libraries.matrix.test.permalink.FakeMentionLinkBuilder
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
@@ -1180,6 +1181,108 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
         }
     }
 
+    @Test
+    fun `present - a handed over caption pre-fills the caption editor`() = runTest {
+        val presenter = createAttachmentsPreviewPresenter(caption = A_CAPTION)
+        presenter.test {
+            skipItems(1)
+            val initialState = awaitItem()
+            assertThat(initialState.textEditorState.messageMarkdown(FakeMentionLinkBuilder())).isEqualTo(A_CAPTION)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - without a handed over caption the caption editor is empty`() = runTest {
+        val presenter = createAttachmentsPreviewPresenter(caption = null)
+        presenter.test {
+            skipItems(1)
+            val initialState = awaitItem()
+            assertThat(initialState.textEditorState.messageMarkdown(FakeMentionLinkBuilder())).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - sending an attachment reports the handed over caption as sent`() = runTest {
+        val attachmentCaptionHandOver = AttachmentCaptionHandOver()
+        val presenter = createAttachmentsPreviewPresenter(
+            room = aRoomAcceptingFiles(),
+            caption = A_CAPTION,
+            attachmentCaptionHandOver = attachmentCaptionHandOver,
+            onDoneListener = { },
+        )
+        presenter.test {
+            skipItems(1)
+            awaitItem().eventSink(AttachmentsPreviewEvent.SendAttachment)
+            consumeItemsUntilPredicate { it.sendActionState == SendActionState.Done }
+            assertThat(attachmentCaptionHandOver.consumeSent(Timeline.Mode.Live)).isTrue()
+        }
+    }
+
+    @Test
+    fun `present - sending an attachment without a handed over caption reports nothing`() = runTest {
+        val attachmentCaptionHandOver = AttachmentCaptionHandOver()
+        val presenter = createAttachmentsPreviewPresenter(
+            room = aRoomAcceptingFiles(),
+            caption = null,
+            attachmentCaptionHandOver = attachmentCaptionHandOver,
+            onDoneListener = { },
+        )
+        presenter.test {
+            skipItems(1)
+            awaitItem().eventSink(AttachmentsPreviewEvent.SendAttachment)
+            consumeItemsUntilPredicate { it.sendActionState == SendActionState.Done }
+            assertThat(attachmentCaptionHandOver.consumeSent(Timeline.Mode.Live)).isFalse()
+        }
+    }
+
+    @Test
+    fun `present - cancelling a preview does not report the handed over caption as sent`() = runTest {
+        val attachmentCaptionHandOver = AttachmentCaptionHandOver()
+        val presenter = createAttachmentsPreviewPresenter(
+            caption = A_CAPTION,
+            attachmentCaptionHandOver = attachmentCaptionHandOver,
+            temporaryUriDeleter = FakeTemporaryUriDeleter { },
+            onDoneListener = { },
+        )
+        presenter.test {
+            skipItems(1)
+            awaitItem().eventSink(AttachmentsPreviewEvent.CancelAndDismiss)
+            consumeItemsUntilPredicate { it.sendActionState == SendActionState.Done }
+            assertThat(attachmentCaptionHandOver.consumeSent(Timeline.Mode.Live)).isFalse()
+        }
+    }
+
+    @Test
+    fun `present - sending an attachment in a thread reports the caption for that thread only`() = runTest {
+        val attachmentCaptionHandOver = AttachmentCaptionHandOver()
+        val presenter = createAttachmentsPreviewPresenter(
+            room = aRoomAcceptingFiles(),
+            timelineMode = Timeline.Mode.Thread(A_THREAD_ID),
+            caption = A_CAPTION,
+            attachmentCaptionHandOver = attachmentCaptionHandOver,
+            onDoneListener = { },
+        )
+        presenter.test {
+            skipItems(1)
+            awaitItem().eventSink(AttachmentsPreviewEvent.SendAttachment)
+            consumeItemsUntilPredicate { it.sendActionState == SendActionState.Done }
+            assertThat(attachmentCaptionHandOver.consumeSent(Timeline.Mode.Live)).isFalse()
+            assertThat(attachmentCaptionHandOver.consumeSent(Timeline.Mode.Thread(A_THREAD_ID))).isTrue()
+        }
+    }
+
+    private fun aRoomAcceptingFiles(): FakeJoinedRoom {
+        val timeline = FakeTimeline().apply {
+            sendFileLambda = { _, _, _, _, _ -> Result.success(FakeMediaUploadHandler()) }
+        }
+        return FakeJoinedRoom(
+            liveTimeline = timeline,
+            createTimelineResult = { Result.success(timeline) },
+        )
+    }
+
     /** A pre-processor that writes a real file into the directory it is given. */
     private fun aFilePreProcessor(onFileCreated: (File) -> Unit) = FakeMediaPreProcessor(
         processLambda = { into ->
@@ -1244,6 +1347,8 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
         videoCompressionPresetSelector: VideoCompressionPresetSelector = VideoCompressionPresetSelector(),
         outgoingFiles: OutgoingFiles = OutgoingFiles(temporaryFolder.root),
         temporaryUriDeleter: TemporaryUriDeleter = FakeTemporaryUriDeleter {},
+        caption: String? = null,
+        attachmentCaptionHandOver: AttachmentCaptionHandOver = AttachmentCaptionHandOver(),
     ): AttachmentsPreviewPresenter {
         return AttachmentsPreviewPresenter(
             attachments = attachments.toImmutableList(),
@@ -1269,6 +1374,8 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             videoCompressionPresetSelector = videoCompressionPresetSelector,
             timelineMode = timelineMode,
             inReplyToEventId = null,
+            caption = caption,
+            attachmentCaptionHandOver = attachmentCaptionHandOver,
             mediaOptimizationConfigProvider = mediaOptimizationConfigProvider,
         )
     }
