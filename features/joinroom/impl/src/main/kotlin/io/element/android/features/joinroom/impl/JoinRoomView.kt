@@ -23,8 +23,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,8 +43,8 @@ import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.invite.api.InviteData
+import io.element.android.libraries.designsystem.atomic.atoms.CopiableTextAtom
 import io.element.android.libraries.designsystem.atomic.atoms.PlaceholderAtom
-import io.element.android.libraries.designsystem.atomic.atoms.RoomPreviewAliasAtom
 import io.element.android.libraries.designsystem.atomic.atoms.RoomPreviewDescriptionAtom
 import io.element.android.libraries.designsystem.atomic.atoms.RoomPreviewTitleAtom
 import io.element.android.libraries.designsystem.atomic.molecules.ButtonRowMolecule
@@ -115,7 +118,6 @@ fun JoinRoomView(
                     contentState = state.contentState,
                     knockMessage = state.knockMessage,
                     hideAvatarsImages = state.hideAvatarsImages,
-                    onKnockMessageUpdate = { state.eventSink(JoinRoomEvent.UpdateKnockMessage(it)) },
                 )
             },
             footer = {
@@ -371,9 +373,8 @@ private fun JoinRestrictedFooter(
 private fun JoinRoomContent(
     roomIdOrAlias: RoomIdOrAlias,
     contentState: ContentState,
-    knockMessage: String,
+    knockMessage: TextFieldState,
     hideAvatarsImages: Boolean,
-    onKnockMessageUpdate: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier) {
@@ -383,7 +384,15 @@ private fun JoinRoomContent(
                     is JoinAuthorisationStatus.IsKnocked -> {
                         IsKnockedLoadedContent()
                     }
-                    else -> {
+                    JoinAuthorisationStatus.None,
+                    is JoinAuthorisationStatus.IsInvited,
+                    is JoinAuthorisationStatus.IsBanned,
+                    JoinAuthorisationStatus.CanKnock,
+                    JoinAuthorisationStatus.CanJoin,
+                    JoinAuthorisationStatus.NeedInvite,
+                    JoinAuthorisationStatus.Restricted,
+                    JoinAuthorisationStatus.Unknown,
+                    JoinAuthorisationStatus.Unauthorized -> {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier.verticalScroll(rememberScrollState())
@@ -402,21 +411,27 @@ private fun JoinRoomContent(
                                 }
                                 is JoinAuthorisationStatus.CanKnock -> {
                                     Spacer(modifier = Modifier.height(24.dp))
-                                    val supportingText = if (knockMessage.isNotEmpty()) {
-                                        "${knockMessage.length}/$MAX_KNOCK_MESSAGE_LENGTH"
+                                    val supportingText = if (knockMessage.text.isNotEmpty()) {
+                                        "${knockMessage.text.length}/$MAX_KNOCK_MESSAGE_LENGTH"
                                     } else {
                                         stringResource(R.string.screen_join_room_knock_message_description)
                                     }
                                     TextField(
-                                        value = knockMessage,
-                                        onValueChange = onKnockMessageUpdate,
-                                        maxLines = 3,
-                                        minLines = 3,
+                                        state = knockMessage,
+                                        inputTransformation = InputTransformation.maxLengthTrim(MAX_KNOCK_MESSAGE_LENGTH),
+                                        lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 3),
                                         modifier = Modifier.fillMaxWidth(),
                                         supportingText = supportingText
                                     )
                                 }
-                                else -> Unit
+                                JoinAuthorisationStatus.None,
+                                is JoinAuthorisationStatus.IsBanned,
+                                JoinAuthorisationStatus.IsKnocked,
+                                JoinAuthorisationStatus.CanJoin,
+                                JoinAuthorisationStatus.NeedInvite,
+                                JoinAuthorisationStatus.Restricted,
+                                JoinAuthorisationStatus.Unknown,
+                                JoinAuthorisationStatus.Unauthorized -> Unit
                             }
                         }
                     }
@@ -514,7 +529,7 @@ private fun IncompleteContent(
         title = {
             when (roomIdOrAlias) {
                 is RoomIdOrAlias.Alias -> {
-                    RoomPreviewAliasAtom(roomIdOrAlias.identifier)
+                    CopiableTextAtom(roomIdOrAlias.identifier)
                 }
                 is RoomIdOrAlias.Id -> {
                     PlaceholderAtom(width = 200.dp, height = 22.dp)
@@ -567,7 +582,7 @@ private fun DefaultLoadedContent(
         },
         subtitle = {
             if (contentState.alias != null) {
-                RoomPreviewAliasAtom(contentState.alias.value)
+                CopiableTextAtom(contentState.alias.value)
             }
             if (contentState.details is LoadedDetails.Space) {
                 Spacer(Modifier.height(8.dp))
@@ -576,7 +591,7 @@ private fun DefaultLoadedContent(
         },
         description = {
             RoomPreviewDescriptionAtom(
-                contentState.topic ?: "",
+                contentState.topic.orEmpty(),
                 maxLines = if (contentState.joinAuthorisationStatus is JoinAuthorisationStatus.CanJoin) Int.MAX_VALUE else 2
             )
         },
@@ -593,7 +608,6 @@ private fun DefaultLoadedContent(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun JoinRoomTopBar(
     contentState: ContentState,

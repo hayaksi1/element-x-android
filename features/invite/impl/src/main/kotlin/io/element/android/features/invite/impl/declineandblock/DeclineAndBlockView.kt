@@ -18,8 +18,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -41,7 +41,6 @@ import io.element.android.libraries.designsystem.theme.components.TextField
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
 import io.element.android.libraries.ui.strings.CommonStrings
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DeclineAndBlockView(
     state: DeclineAndBlockState,
@@ -112,10 +111,9 @@ fun DeclineAndBlockView(
             if (state.reportRoom) {
                 Spacer(modifier = Modifier.height(24.dp))
                 TextField(
-                    value = state.reportReason,
-                    onValueChange = { state.eventSink(DeclineAndBlockEvent.UpdateReportReason(it)) },
+                    state = state.reportReason,
                     placeholder = stringResource(R.string.screen_decline_and_block_report_user_reason_placeholder),
-                    minLines = 3,
+                    lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3),
                     enabled = !isDeclining,
                     modifier = Modifier
                         .fillMaxWidth()

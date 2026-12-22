@@ -34,7 +34,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -99,7 +98,6 @@ import io.element.android.libraries.mediaviewer.impl.model.id
 import io.element.android.libraries.voiceplayer.api.VoiceMessageState
 import kotlinx.collections.immutable.ImmutableList
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MediaGalleryView(
     state: MediaGalleryState,
@@ -261,7 +259,8 @@ private fun MediaGalleryPage(
                     error = groupedMediaItems.error,
                 )
             }
-            else -> Unit
+            AsyncData.Uninitialized,
+            is AsyncData.Loading -> Unit
         }
     }
 }
@@ -423,7 +422,11 @@ private fun MediaGalleryImageGrid(
             val blurHash = when (item) {
                 is MediaItem.Image -> item.blurHash
                 is MediaItem.Video -> item.blurHash
-                else -> null
+                is MediaItem.DateSeparator,
+                is MediaItem.LoadingIndicator,
+                is MediaItem.Audio,
+                is MediaItem.Voice,
+                is MediaItem.File -> null
             }
 
             val blurHashBackgroundModifier = if (blurHash != null) {
@@ -434,7 +437,8 @@ private fun MediaGalleryImageGrid(
 
             val currentValidationState by when (item) {
                 is MediaItem.Event -> item.validationState.collectOverallState()
-                else -> remember { mutableStateOf(ContentValidationValue.Unknown) }
+                is MediaItem.DateSeparator,
+                is MediaItem.LoadingIndicator -> remember { mutableStateOf(ContentValidationValue.Unknown) }
             }
 
             when (item) {

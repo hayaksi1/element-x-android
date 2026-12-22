@@ -82,6 +82,24 @@ open class RoomListRoomSummaryPreviewParam : PreviewParameterProvider<RoomListRo
                             numberOfUnreadMentions = 1,
                             hasRoomCall = hasCall,
                         ),
+                        aRoomListRoomSummary(
+                            name = roomNotificationMode.name,
+                            latestEvent = LatestEvent.Synced("New notifications" + if (hasCall) ", call" else ""),
+                            notificationMode = roomNotificationMode,
+                            numberOfUnreadMessages = 0,
+                            numberOfUnreadMentions = 0,
+                            numberOfUnreadNotifications = 1,
+                            hasRoomCall = hasCall,
+                        ),
+                        aRoomListRoomSummary(
+                            name = roomNotificationMode.name,
+                            latestEvent = LatestEvent.Synced("New notifications" + if (hasCall) ", call" else ""),
+                            notificationMode = roomNotificationMode,
+                            numberOfUnreadMessages = 0,
+                            numberOfUnreadMentions = 0,
+                            numberOfUnreadNotifications = 100,
+                            hasRoomCall = hasCall,
+                        ),
                     )
                 }.flatten()
             }.flatten(),
@@ -145,6 +163,13 @@ open class RoomListRoomSummaryPreviewParam : PreviewParameterProvider<RoomListRo
                     latestEvent = LatestEvent.Synced("No activity, call"),
                     hasRoomCall = true,
                     activeCallIntent = CallIntent.AUDIO
+                ),
+            ),
+            listOf(
+                aRoomListRoomSummary(
+                    name = "Marked as unread",
+                    latestEvent = LatestEvent.Synced("Manually marked as unread"),
+                    isMarkedUnread = true,
                 ),
             )
         ).flatten()

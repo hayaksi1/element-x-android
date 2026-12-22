@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -59,12 +58,9 @@ fun EditRoomAddressView(
                 .consumeWindowInsets(padding)
         ) {
             RoomAddressField(
-                address = state.roomAddress,
+                state = state.roomAddress,
                 homeserverName = state.homeserverName,
                 addressValidity = state.roomAddressValidity,
-                onAddressChange = {
-                    state.eventSink(EditRoomAddressEvent.RoomAddressChanged(it))
-                },
                 label = stringResource(R.string.screen_edit_room_address_title),
                 supportingText = stringResource(R.string.screen_edit_room_address_room_address_section_footer),
                 modifier = Modifier
@@ -87,7 +83,6 @@ fun EditRoomAddressView(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditRoomAddressTopBar(
     isSaveActionEnabled: Boolean,

@@ -7,6 +7,7 @@
 
 package io.element.android.libraries.htmlrenderer.api
 
+import io.element.android.libraries.designsystem.components.LINK_TAG
 import org.jsoup.nodes.Document
 
 /**
@@ -23,12 +24,20 @@ interface HtmlMessageParser {
      */
     fun parse(document: Document): DocumentNode
 
+    /**
+     * Converts a plain text [String] into a [DocumentNode], applying post-processing like linkification and pillification.
+     * The contents will always be a single [ParagraphNode].
+     *
+     * @return `null` if the text is empty or only whitespace.
+     */
+    fun formatPlainText(text: String): DocumentNode?
+
     companion object {
         /**
          * Tag used for the string annotation attached to link (`<a href>`) text ranges in a
          * [ParagraphNode.text]. The annotation value is the link target URL.
          */
-        const val LINK_ANNOTATION_TAG = "url"
+        const val LINK_ANNOTATION_TAG = LINK_TAG
 
         /**
          * Tag used for the string annotation attached to inline code (`<code>`) text ranges in a
