@@ -23,7 +23,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
@@ -32,6 +34,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -60,6 +64,7 @@ import io.element.android.libraries.designsystem.theme.components.TopAppBar
 import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.flow.drop
 
 /**
  * How close to the last row the viewport has to get before the next page is requested. One row of
@@ -275,24 +280,26 @@ private fun SearchTextField(
     ),
 ) {
     val focusManager = LocalFocusManager.current
+    val textFieldState = rememberTextFieldState(query)
+    val currentOnQueryChange by rememberUpdatedState(onQueryChange)
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }
+            .drop(1)
+            .collect { currentOnQueryChange(it) }
+    }
     FilledTextField(
+        state = textFieldState,
         modifier = modifier.testTag(TestTags.searchTextField.value),
         textStyle = ElementTheme.typography.fontBodyLgRegular,
-        singleLine = true,
-        value = query,
-        onValueChange = onQueryChange,
-        keyboardActions = KeyboardActions(
-            onSearch = {
-                focusManager.clearFocus()
-            }
-        ),
+        lineLimits = TextFieldLineLimits.SingleLine,
+        keyboardActions = { focusManager.clearFocus() },
         colors = colors,
         placeholder = { Text(placeholder) },
         trailingIcon = {
-            if (query.isNotEmpty()) {
+            if (textFieldState.text.isNotEmpty()) {
                 IconButton(
                     onClick = {
-                        onQueryChange("")
+                        textFieldState.clearText()
                     }
                 ) {
                     Icon(
