@@ -93,12 +93,23 @@ class DefaultHtmlMessageParser(
 
     private fun parseBlock(element: Element): BlockNode? = when (val tag = element.tagName()) {
         TAG_P -> buildParagraph(element.childNodes())
-        TAG_PRE -> CodeBlockNode(code = element.wholeText().trimEnd('\n'))
+        TAG_PRE -> CodeBlockNode(
+            code = element.wholeText().trimEnd('\n'),
+            language = element.codeLanguage(),
+        )
         TAG_BLOCKQUOTE -> QuoteNode(children = parseBlocks(element))
         TAG_UL -> buildList(element, ordered = false)
         TAG_OL -> buildList(element, ordered = true)
         in HEADER_TAGS -> buildHeader(element, level = tag.removePrefix("h").toInt())
         else -> null
+    }
+
+    private fun Element.codeLanguage(): String? {
+        return selectFirst("code")
+            ?.classNames()
+            ?.firstOrNull { it.startsWith(LANGUAGE_CLASS_PREFIX) }
+            ?.removePrefix(LANGUAGE_CLASS_PREFIX)
+            ?.takeIf { it.isNotBlank() }
     }
 
     private fun buildList(element: Element, ordered: Boolean): ListNode {
@@ -252,6 +263,7 @@ private val BLOCK_TAGS = setOf(TAG_P, TAG_PRE, TAG_BLOCKQUOTE, TAG_UL, TAG_OL) +
 
 private const val TAG_P = "p"
 private const val TAG_PRE = "pre"
+private const val LANGUAGE_CLASS_PREFIX = "language-"
 private const val TAG_BLOCKQUOTE = "blockquote"
 private const val TAG_UL = "ul"
 private const val TAG_OL = "ol"

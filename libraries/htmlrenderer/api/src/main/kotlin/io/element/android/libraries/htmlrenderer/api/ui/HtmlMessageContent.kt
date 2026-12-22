@@ -8,6 +8,7 @@
 package io.element.android.libraries.htmlrenderer.api.ui
 
 import android.content.ClipData
+import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,8 +27,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -64,6 +67,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -76,14 +80,20 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.designsystem.components.linkify
 import io.element.android.libraries.designsystem.text.toPx
+import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
+import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
+import io.element.android.libraries.designsystem.utils.snackbar.LocalSnackbarDispatcher
+import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.htmlrenderer.api.BlockNode
 import io.element.android.libraries.htmlrenderer.api.CodeBlockNode
 import io.element.android.libraries.htmlrenderer.api.DocumentNode
@@ -314,68 +324,116 @@ private fun CodeBlockView(
     val coroutineScope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
     val localClipboard = LocalClipboard.current
+    val snackbarDispatcher = LocalSnackbarDispatcher.current
     val clipDataLabel = stringResource(CommonStrings.common_code_block)
-    Box(
+    fun copyCode() {
+        coroutineScope.launch {
+            localClipboard.setClipEntry(ClipEntry(ClipData.newPlainText(clipDataLabel, node.code)))
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                snackbarDispatcher.post(SnackbarMessage(CommonStrings.common_copied_to_clipboard))
+            }
+        }
+    }
+    Column(
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
             .border(width = 1.dp, color = ElementTheme.colors.borderInteractiveSecondary, shape = RoundedCornerShape(8.dp))
             .background(ElementTheme.colors.bgSubtleSecondary)
-            .height(IntrinsicSize.Min)
+            .width(IntrinsicSize.Max)
             .combinedClickable(
                 interactionSource = null,
                 indication = ripple(focusRingShape = RoundedCornerShape(8.dp)),
                 onClick = {},
-                onLongClick = {
-                    coroutineScope.launch {
-                        localClipboard.setClipEntry(ClipEntry(ClipData.newPlainText(clipDataLabel, node.code)))
-                    }
-                },
+                onLongClick = ::copyCode,
                 onLongClickLabel = stringResource(CommonStrings.action_copy_to_clipboard),
             ),
     ) {
-        Text(
-            modifier = Modifier.horizontalScroll(scrollState).padding(horizontal = 12.dp, vertical = 8.dp),
-            text = node.code,
-            style = ElementTheme.typography.fontBodySmRegular.copy(fontFamily = FontFamily.Monospace),
-            color = ElementTheme.colors.textPrimary,
-            softWrap = false,
-        )
-
-        // Previews and screenshots can't render the fading edge gradients properly, everything is obscured by them, so we skip them in the preview mode.
-        if (LocalInspectionMode.current.not() && (scrollState.canScrollForward || scrollState.canScrollBackward)) {
-            val progress by remember {
-                derivedStateOf {
-                    scrollState.value.toFloat() / scrollState.maxValue
-                }
-            }
-
-            val alpha by animateFloatAsState(targetValue = progress, label = "CodeBlockViewScrollAlpha")
-
-            // Draw a fading edge gradient at the left and right of the code block, to hint that it is horizontally scrollable.
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(ElementTheme.colors.bgSubtleTertiary.copy(alpha = alpha), Color.Transparent),
-                            startX = 0f,
-                            endX = CodeBlockFadingEdgeWidth.toPx(),
-                        )
-                    )
+        if (node.language != null) {
+            Text(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                text = node.language,
+                style = ElementTheme.typography.fontBodySmMedium,
+                color = ElementTheme.colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(Color.Transparent, ElementTheme.colors.bgSubtleTertiary.copy(alpha = 1f - alpha)),
-                            startX = scrollState.viewportSize - CodeBlockFadingEdgeWidth.toPx(),
-                            endX = scrollState.viewportSize.toFloat(),
-                        )
-                    )
-            )
+            HorizontalDivider(color = ElementTheme.colors.borderInteractiveSecondary)
         }
+        Box(modifier = Modifier.height(IntrinsicSize.Min)) {
+            Text(
+                modifier = Modifier.horizontalScroll(scrollState).padding(horizontal = 12.dp, vertical = 8.dp),
+                text = node.code,
+                style = ElementTheme.typography.fontBodySmRegular.copy(fontFamily = FontFamily.Monospace),
+                color = ElementTheme.colors.textPrimary,
+                softWrap = false,
+            )
+
+            // Previews and screenshots can't render the fading edge gradients properly, everything is obscured by them, so we skip them in the preview mode.
+            if (LocalInspectionMode.current.not() && (scrollState.canScrollForward || scrollState.canScrollBackward)) {
+                val progress by remember {
+                    derivedStateOf {
+                        scrollState.value.toFloat() / scrollState.maxValue
+                    }
+                }
+
+                val alpha by animateFloatAsState(targetValue = progress, label = "CodeBlockViewScrollAlpha")
+
+                // Draw a fading edge gradient at the left and right of the code block, to hint that it is horizontally scrollable.
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(ElementTheme.colors.bgSubtleTertiary.copy(alpha = alpha), Color.Transparent),
+                                startX = 0f,
+                                endX = CodeBlockFadingEdgeWidth.toPx(),
+                            )
+                        )
+                )
+
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(Color.Transparent, ElementTheme.colors.bgSubtleTertiary.copy(alpha = 1f - alpha)),
+                                startX = scrollState.viewportSize - CodeBlockFadingEdgeWidth.toPx(),
+                                endX = scrollState.viewportSize.toFloat(),
+                            )
+                        )
+                )
+            }
+        }
+        HorizontalDivider(color = ElementTheme.colors.borderInteractiveSecondary)
+        CodeBlockCopyButton(onClick = ::copyCode)
+    }
+}
+
+@Composable
+private fun CodeBlockCopyButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            modifier = Modifier.size(20.dp),
+            imageVector = CompoundIcons.Copy(),
+            contentDescription = null,
+            tint = ElementTheme.colors.iconSecondary,
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = stringResource(CommonStrings.action_copy),
+            style = ElementTheme.typography.fontBodyMdRegular,
+            color = ElementTheme.colors.textSecondary,
+        )
     }
 }
 

@@ -69,10 +69,12 @@ data class HeaderNode(
 /**
  * A preformatted code block (`<pre>`). Rendered in a monospaced, horizontally
  * scrollable container. The text is kept raw: no inline styling is applied inside it.
+ * [language] is the one declared by the sender (`<code class="language-kotlin">`), if any.
  */
 @Immutable
 data class CodeBlockNode(
     val code: String,
+    val language: String? = null,
 ) : BlockNode
 
 /**

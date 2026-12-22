@@ -132,6 +132,7 @@ private object HtmlToDomCleaner {
         )
         .addAttributes("a", "href", "data-mention-type", "contenteditable")
         .addAttributes("ol", "start")
+        .addAttributes("code", "class")
 }
 
 /** Custom Html to DOM parser, based on the one included in the rich text editor library. */
