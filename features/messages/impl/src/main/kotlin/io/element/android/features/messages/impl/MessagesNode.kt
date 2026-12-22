@@ -360,7 +360,8 @@ class MessagesNode(
                         is ModerationAction.DisplayProfile -> callback.navigateToRoomMemberDetails(target.userId)
                         ModerationAction.KickUser,
                         ModerationAction.BanUser,
-                        ModerationAction.UnbanUser -> state.roomMemberModerationState.eventSink(RoomMemberModerationEvent.ProcessAction(action, target))
+                        ModerationAction.UnbanUser,
+                        is ModerationAction.ChangeRole -> state.roomMemberModerationState.eventSink(RoomMemberModerationEvent.ProcessAction(action, target))
                     }
                 },
                 onAvatarClick = { user ->
