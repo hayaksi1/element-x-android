@@ -51,7 +51,9 @@ class DefaultPinnedEventsTimelineProvider(
                 is AsyncData.Success -> asyncTimeline.data.timelineItems.map { items ->
                     items.keepDisplayablePinnedEvents().count { it is MatrixTimelineItem.Event }
                 }
-                else -> flowOf(null)
+                AsyncData.Uninitialized,
+                is AsyncData.Loading,
+                is AsyncData.Failure -> flowOf(null)
             }
         }
     }
