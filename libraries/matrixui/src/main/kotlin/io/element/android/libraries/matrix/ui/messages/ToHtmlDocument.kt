@@ -15,6 +15,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.MessageFormat
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Document.OutputSettings
+import org.jsoup.nodes.TextNode
 import org.jsoup.safety.Safelist
 
 /**
@@ -64,26 +65,28 @@ private fun fixMentions(
     }
 }
 
+/**
+ * Returns this [Document] with its headings turned into bold paragraphs, for the consumers which would otherwise merge a heading with the text following it.
+ */
+fun Document.withHeadingsAsBoldParagraphs(): Document {
+    if (select(HEADINGS_QUERY).isEmpty()) return this
+    return clone().also { document ->
+        for (heading in document.select(HEADINGS_QUERY)) {
+            val bold = document.createElement("b")
+            bold.appendChildren(heading.childNodes().toList())
+            heading.appendChild(bold)
+            heading.tagName("p")
+            heading.after(TextNode("\n"))
+        }
+    }
+}
+
+private const val HEADINGS_QUERY = "h1, h2, h3, h4, h5, h6"
+
 private object HtmlToDomCleaner {
     fun clean(html: String): String {
         val outputSettings = OutputSettings().prettyPrint(false).indentAmount(0)
-        return Jsoup.clean(html.withHeadingsAsBoldParagraphs(), "", safeList, outputSettings)
-    }
-
-    private fun String.withHeadingsAsBoldParagraphs(): String {
-        if (!contains("<h", ignoreCase = true)) return this
-        val document = Jsoup.parseBodyFragment(this)
-        val headings = document.select("h1, h2, h3, h4, h5, h6")
-        if (headings.isEmpty()) return this
-        for (heading in headings) {
-            val bold = document.createElement("b")
-            for (child in heading.childNodes().toList()) {
-                bold.appendChild(child)
-            }
-            heading.appendChild(bold)
-            heading.tagName("p")
-        }
-        return document.body().html()
+        return Jsoup.clean(html, "", safeList, outputSettings)
     }
 
     private val safeList = Safelist()

@@ -61,7 +61,7 @@ fun FormattedBody.toPlainText(
  */
 fun Document.toPlainText(): String {
     val visitor = PlainTextNodeVisitor()
-    traverse(visitor)
+    withHeadingsAsBoldParagraphs().traverse(visitor)
     return visitor.build()
 }
 

@@ -58,6 +58,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageT
 import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisambiguatedDisplayName
 import io.element.android.libraries.matrix.ui.messages.toHtmlDocument
+import io.element.android.libraries.matrix.ui.messages.withHeadingsAsBoldParagraphs
 import io.element.android.libraries.mediaviewer.api.util.FileExtensionExtractor
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -481,7 +482,7 @@ class TimelineItemContentMessageFactory(
 
     private fun parseHtml(document: Document): CharSequence? {
         return htmlConverterProvider.provide()
-            .fromDocumentToSpans(document)
+            .fromDocumentToSpans(document.withHeadingsAsBoldParagraphs())
             .let { textPillificator.pillify(it) }
             .safeLinkify()
     }
