@@ -127,6 +127,13 @@ class DefaultHtmlMessageParserTest : RobolectricTest() {
         val document = parse("<pre><code>val x = 1\nval y = 2</code></pre>")
         val codeBlock = document.children.single() as CodeBlockNode
         assertThat(codeBlock.code).isEqualTo("val x = 1\nval y = 2")
+        assertThat(codeBlock.language).isNull()
+    }
+
+    @Test
+    fun `the language of a code block is kept`() {
+        val document = parse("""<pre><code class="language-kotlin">val x = 1</code></pre>""")
+        assertThat(document.children.single()).isEqualTo(CodeBlockNode(code = "val x = 1", language = "kotlin"))
     }
 
     @Test
