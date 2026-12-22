@@ -105,19 +105,16 @@ class RoomListSearchPresenterTest {
         )
         val presenter = createRoomListSearchPresenter(roomListService)
         presenter.test {
-            awaitItem().let { state ->
-                state.query.edit { append("element-x") }
-            }
-            awaitItem().let {
-                assertThat(
-                    roomList.currentFilter.value
-                ).isEqualTo(
-                    RoomListFilter.any(
-                        RoomListFilter.NormalizedMatchRoomName("element-x"),
-                        RoomListFilter.Identifiers(listOf(roomWithAlias.roomId)),
-                    )
+            awaitItem().query.edit { append("element-x") }
+            awaitItem()
+            assertThat(
+                roomList.currentFilter.value
+            ).isEqualTo(
+                RoomListFilter.any(
+                    RoomListFilter.NormalizedMatchRoomName("element-x"),
+                    RoomListFilter.Identifiers(listOf(roomWithAlias.roomId)),
                 )
-            }
+            )
         }
     }
 
