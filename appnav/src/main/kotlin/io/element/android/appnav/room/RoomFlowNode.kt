@@ -51,7 +51,6 @@ import io.element.android.services.analytics.api.AnalyticsLongRunningTransaction
 import io.element.android.services.analytics.api.AnalyticsLongRunningTransaction.OpenRoom
 import io.element.android.services.analytics.api.AnalyticsService
 import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.IgnoredOnParcel
@@ -142,10 +141,9 @@ class RoomFlowNode(
     }
 
     private fun subscribeToRoomInfoFlow(roomId: RoomId, serverNames: List<String>) {
-        val joinedRoom = (inputs.initialElement as? RoomNavigationTarget.Root)?.joinedRoom
-        val roomInfoFlow = joinedRoom?.roomInfoFlow?.map { Optional.of(it) }
-            ?: client.getRoomInfoFlow(roomId)
-
+        // Always use `client.getRoomInfoFlow` to observe room info
+        // so even if the room instance is closed it keeps working
+        val roomInfoFlow = client.getRoomInfoFlow(roomId)
         roomMembershipNavigation(
             roomId = roomId,
             roomInfoFlow = roomInfoFlow,
