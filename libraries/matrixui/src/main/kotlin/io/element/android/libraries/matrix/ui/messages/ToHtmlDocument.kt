@@ -76,7 +76,9 @@ private object HtmlToDomCleaner {
      */
     private fun String.withSummariesAsParagraphs(): String {
         if (!contains("<summary", ignoreCase = true)) return this
-        val body = Jsoup.parseBodyFragment(this).body()
+        val document = Jsoup.parseBodyFragment(this)
+        document.outputSettings().prettyPrint(false)
+        val body = document.body()
         body.getElementsByTag("summary").forEach { it.tagName("p") }
         return body.html()
     }
