@@ -71,6 +71,7 @@ class ToHtmlDocumentTest : RobolectricTest() {
         assertThat(document?.getElementsByTag("summary")).isEmpty()
         assertThat(document?.getElementsByTag("p")?.map { it.text() }).containsExactly("Summary example")
         assertThat(document?.text()).isEqualTo("Summary example Text inside details")
+        assertThat(document?.body()?.wholeText()).isEqualTo("Summary exampleText inside details")
     }
 
     @Test

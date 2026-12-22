@@ -59,6 +59,15 @@ class ToPlainTextTest : RobolectricTest() {
     }
 
     @Test
+    fun `FormattedBody toPlainText - separates a summary from the text following it`() {
+        val formattedBody = FormattedBody(
+            format = MessageFormat.HTML,
+            body = "<details><summary>Build log</summary>All tests passed</details>"
+        )
+        assertThat(formattedBody.toPlainText(permalinkParser = FakePermalinkParser())).isEqualTo("Build log All tests passed")
+    }
+
+    @Test
     fun `FormattedBody toPlainText - returns null if the format is not HTML`() {
         val formattedBody = FormattedBody(
             format = MessageFormat.UNKNOWN,
