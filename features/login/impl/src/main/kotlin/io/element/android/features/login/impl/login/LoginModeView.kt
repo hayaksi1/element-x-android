@@ -9,6 +9,7 @@
 package io.element.android.features.login.impl.login
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -144,6 +145,7 @@ internal fun LoginModeViewPreview(@PreviewParameter(LoginModeViewErrorPreviewPar
 }
 
 @Composable
+@ReadOnlyComposable
 private fun invalidHomeserverMessage(supportContact: String?): String {
     val message = stringResource(R.string.screen_change_server_error_invalid_homeserver)
     return if (supportContact == null) {
