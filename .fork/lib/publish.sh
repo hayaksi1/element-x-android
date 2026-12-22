@@ -156,7 +156,7 @@ assert_mirror_pristine() {
 }
 
 # publish_ff <sync_ts>
-# Replacement for publish(). Pushes develop, master and the sync tag with NO
+# Replacement for publish(). Pushes develop and master, never the sync tag, with NO
 # force of any kind: after graft_integration the master push is a genuine
 # fast-forward, and a plain push fails loudly if that assumption ever breaks --
 # which is exactly the signal --force-with-lease would have swallowed.
@@ -194,8 +194,7 @@ publish_ff() {
   if [[ $NO_PUSH -eq 1 ]]; then log "push skipped (--no-push); refs verified"; return 0; fi
   if [[ $SKIP_VERIFY -eq 1 ]]; then die "refusing to push: verification was skipped"; fi
 
-  log "pushing $MIRROR, $INTEGRATION (fast-forward) and $tag"
+  log "pushing $MIRROR and $INTEGRATION (fast-forward); $tag stays local"
   run git push origin "refs/heads/$MIRROR:refs/heads/$MIRROR"
   run git push origin "refs/heads/$INTEGRATION:refs/heads/$INTEGRATION"
-  run git push origin "refs/tags/$tag:refs/tags/$tag"
 }

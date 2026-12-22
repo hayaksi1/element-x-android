@@ -236,7 +236,8 @@ and forcing past it destroys the previous published build. Fetch and investigate
 
 ## Rolling back
 
-Every successful sync tags its `master` tip `sync/<YYYYMMDD-HHMM>`. **That tag is the
+Every successful sync tags its `master` tip `sync/<YYYYMMDD-HHMM>`, in the local clone
+only: no tag or release is ever published on GitHub. **That tag is the
 rollback point.** Roll back by restoring its tree onto the current tip so the branch
 still fast-forwards:
 
