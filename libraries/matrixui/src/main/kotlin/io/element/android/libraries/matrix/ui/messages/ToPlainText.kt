@@ -67,6 +67,10 @@ fun Document.toPlainText(): String {
 
 private const val FALLBACK_REPLY_NODE_TAG = "mx-reply"
 
+private fun Node.isDirectlyFollowedByText(): Boolean {
+    return (nextSibling() as? TextNode)?.wholeText?.firstOrNull()?.isWhitespace() == false
+}
+
 private class PlainTextNodeVisitor : NodeVisitor {
     private val builder = StringBuilder()
 
@@ -107,6 +111,8 @@ private class PlainTextNodeVisitor : NodeVisitor {
         fun nodeIsLineBreak(candidate: Node) = candidate.nodeName().lowercase() == "br"
         if (nodeIsBlockButNotLastOne(node) || nodeIsLineBreak(node)) {
             builder.append("\n")
+        } else if (node is Element && node.isBlock && node.isDirectlyFollowedByText()) {
+            builder.append(" ")
         }
     }
 
