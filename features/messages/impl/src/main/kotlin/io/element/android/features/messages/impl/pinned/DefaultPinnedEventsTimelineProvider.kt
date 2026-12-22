@@ -13,7 +13,6 @@ import dev.zacsweers.metro.SingleIn
 import io.element.android.features.messages.api.pinned.PinnedEventsTimelineProvider
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
-import io.element.android.libraries.core.coroutine.mapState
 import io.element.android.libraries.di.RoomScope
 import io.element.android.libraries.matrix.api.room.CreateTimelineParams
 import io.element.android.libraries.matrix.api.room.JoinedRoom
@@ -25,7 +24,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -44,13 +42,6 @@ class DefaultPinnedEventsTimelineProvider(
     private val _timelineStateFlow: MutableStateFlow<AsyncData<Timeline>> =
         MutableStateFlow(AsyncData.Uninitialized)
 
-    override fun activeTimelineFlow(): StateFlow<Timeline?> {
-        return _timelineStateFlow
-            .mapState { value ->
-                value.dataOrNull()
-            }
-    }
-
     val timelineStateFlow = _timelineStateFlow
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -60,7 +51,9 @@ class DefaultPinnedEventsTimelineProvider(
                 is AsyncData.Success -> asyncTimeline.data.timelineItems.map { items ->
                     items.keepDisplayablePinnedEvents().count { it is MatrixTimelineItem.Event }
                 }
-                else -> flowOf(null)
+                AsyncData.Uninitialized,
+                is AsyncData.Loading,
+                is AsyncData.Failure -> flowOf(null)
             }
         }
     }
@@ -102,7 +95,9 @@ class DefaultPinnedEventsTimelineProvider(
     suspend fun invokeOnTimeline(action: suspend Timeline.() -> Unit) {
         when (val asyncTimeline = timelineStateFlow.value) {
             is AsyncData.Success -> action(asyncTimeline.data)
-            else -> Unit
+            AsyncData.Uninitialized,
+            is AsyncData.Loading,
+            is AsyncData.Failure -> Unit
         }
     }
 
@@ -118,7 +113,8 @@ class DefaultPinnedEventsTimelineProvider(
                         { timelineStateFlow.emit(AsyncData.Failure(it)) }
                     )
             }
-            else -> Unit
+            is AsyncData.Loading,
+            is AsyncData.Success -> Unit
         }
     }
 }

@@ -35,6 +35,7 @@ import io.element.android.features.messages.impl.actionlist.model.TimelineItemAc
 import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerEvent
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerPresenter
+import io.element.android.features.messages.impl.messagecomposer.composerEmojiPickerContent
 import io.element.android.features.messages.impl.timeline.TimelineController
 import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.TimelinePresenter
@@ -68,13 +69,11 @@ import io.element.android.libraries.matrix.api.permalink.PermalinkParser
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.alias.matches
 import io.element.android.libraries.matrix.api.timeline.Timeline
-import io.element.android.libraries.matrix.api.timeline.TimelineProvider
 import io.element.android.libraries.matrix.api.timeline.item.TimelineItemDebugInfo
 import io.element.android.libraries.matrix.ui.media.contentvalidation.EventContentValidationCache
 import io.element.android.libraries.matrix.ui.media.contentvalidation.LocalEventContentValidationState
 import io.element.android.libraries.matrix.ui.model.getBestName
 import io.element.android.libraries.mediaplayer.api.MediaPlayer
-import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.libraries.ui.utils.a11y.hasExternalKeyboard
 import io.element.android.libraries.ui.utils.a11y.isTalkbackActive
 import io.element.android.services.analytics.api.AnalyticsLongRunningTransaction.LoadMessagesUi
@@ -128,12 +127,12 @@ class MessagesNode(
 
     interface Callback : Plugin {
         fun handleEventClick(timelineMode: Timeline.Mode, event: TimelineItem.Event, canUseOverlay: Boolean): Boolean
-        fun handleGalleryItemClick(timelineMode: Timeline.Mode, event: TimelineItem.Event, galleryItemIndex: Int, canUseOverlay: Boolean): Boolean
+        fun handleGalleryItemClick(event: TimelineItem.Event, galleryItemIndex: Int, canUseOverlay: Boolean): Boolean
         fun navigateToPreviewAttachments(attachments: ImmutableList<Attachment>, inReplyToEventId: EventId?, caption: String?)
         fun navigateToRoomMemberDetails(userId: UserId)
         fun handlePermalinkClick(data: PermalinkData)
         fun navigateToEventDebugInfo(eventId: EventId?, debugInfo: TimelineItemDebugInfo)
-        fun forwardEvents(eventIds: List<EventId>, timelineProvider: TimelineProvider)
+        fun forwardEvents(eventIds: List<EventId>)
         fun navigateToReportMessage(eventId: EventId, senderId: UserId)
         fun navigateToSendLocation()
         fun navigateToCreatePoll()
@@ -218,8 +217,8 @@ class MessagesNode(
         callback.navigateToEventDebugInfo(eventId, debugInfo)
     }
 
-    override fun forwardEvents(eventIds: List<EventId>, timelineProvider: TimelineProvider) {
-        callback.forwardEvents(eventIds, timelineProvider)
+    override fun forwardEvents(eventIds: List<EventId>) {
+        callback.forwardEvents(eventIds)
     }
 
     override fun exitTimelineSelection() {
@@ -264,7 +263,7 @@ class MessagesNode(
     }
 
     private fun displaySameRoomToast() {
-        context.toast(CommonStrings.screen_room_permalink_same_room_android)
+        context.toast(R.string.screen_room_permalink_same_room_android)
     }
 
     override fun close() = navigateUp()
@@ -287,7 +286,12 @@ class MessagesNode(
             OnLifecycleEvent { _, event ->
                 when (event) {
                     Lifecycle.Event.ON_PAUSE -> state.composerState.eventSink(MessageComposerEvent.SaveDraft)
-                    else -> Unit
+                    Lifecycle.Event.ON_CREATE,
+                    Lifecycle.Event.ON_START,
+                    Lifecycle.Event.ON_RESUME,
+                    Lifecycle.Event.ON_STOP,
+                    Lifecycle.Event.ON_DESTROY,
+                    Lifecycle.Event.ON_ANY -> Unit
                 }
             }
             MessagesView(
@@ -307,15 +311,10 @@ class MessagesNode(
                     }
                 },
                 onGalleryEventItemClick = { isLive, event, index ->
-                    if (isLive) {
-                        callback.handleGalleryItemClick(timelineController.mainTimelineMode(), event, index, canUseOverlay)
+                    if (isLive || timelineController.detachedTimelineMode() != null) {
+                        callback.handleGalleryItemClick(event, index, canUseOverlay)
                     } else {
-                        val detachedTimelineMode = timelineController.detachedTimelineMode()
-                        if (detachedTimelineMode != null) {
-                            callback.handleGalleryItemClick(detachedTimelineMode, event, index, canUseOverlay)
-                        } else {
-                            false
-                        }
+                        false
                     }
                 },
                 onUserDataClick = callback::navigateToRoomMemberDetails,
@@ -350,6 +349,7 @@ class MessagesNode(
                         emojiPickerRenderer = emojiPickerRenderer,
                     )
                 },
+                composerEmojiPicker = composerEmojiPickerContent(state.composerState, emojiPickerRenderer),
                 onThreadsListClick = callback::navigateToThreadsList,
                 onSearchClick = callback::navigateToMessageSearch,
             )
@@ -358,7 +358,10 @@ class MessagesNode(
                 onSelectAction = { action, target ->
                     when (action) {
                         is ModerationAction.DisplayProfile -> callback.navigateToRoomMemberDetails(target.userId)
-                        else -> state.roomMemberModerationState.eventSink(RoomMemberModerationEvent.ProcessAction(action, target))
+                        ModerationAction.KickUser,
+                        ModerationAction.BanUser,
+                        ModerationAction.UnbanUser,
+                        is ModerationAction.ChangeRole -> state.roomMemberModerationState.eventSink(RoomMemberModerationEvent.ProcessAction(action, target))
                     }
                 },
                 onAvatarClick = { user ->
@@ -373,8 +376,9 @@ class MessagesNode(
                 mutableStateOf(inputs.focusedEventId)
             }
             LaunchedEffect(focusedEventId) {
-                if (focusedEventId != null) {
-                    state.timelineState.eventSink(TimelineEvent.FocusOnEvent(focusedEventId!!))
+                val eventId = focusedEventId
+                if (eventId != null) {
+                    state.timelineState.eventSink(TimelineEvent.FocusOnEvent(eventId))
                     focusedEventId = null
                 }
             }

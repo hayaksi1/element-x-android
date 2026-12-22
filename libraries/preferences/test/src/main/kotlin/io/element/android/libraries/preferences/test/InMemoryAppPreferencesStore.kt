@@ -12,6 +12,7 @@ import io.element.android.libraries.matrix.api.media.MediaPreviewValue
 import io.element.android.libraries.matrix.api.tracing.LogLevel
 import io.element.android.libraries.matrix.api.tracing.TraceLogPack
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
+import io.element.android.libraries.preferences.api.store.MessageTextSize
 import io.element.android.libraries.preferences.api.store.NotificationSound
 import io.element.android.libraries.preferences.api.store.NotificationSoundChannelConfig
 import io.element.android.libraries.preferences.api.store.RoomListActivityVisibility
@@ -30,6 +31,7 @@ class InMemoryAppPreferencesStore(
     hideInviteAvatars: Boolean? = null,
     timelineMediaPreviewValue: MediaPreviewValue? = null,
     theme: String? = null,
+    messageTextSize: Int = MessageTextSize.DEFAULT,
     roomListActivityVisibility: RoomListActivityVisibility = RoomListActivityVisibility.CURRENT,
     liveLocationMinimumDistanceUpdate: Int = 10,
     logLevel: LogLevel = LogLevel.INFO,
@@ -49,6 +51,7 @@ class InMemoryAppPreferencesStore(
     private val hideSpaceRooms = MutableStateFlow(hideSpaceRooms)
     private val customElementCallBaseUrl = MutableStateFlow(customElementCallBaseUrl)
     private val theme = MutableStateFlow(theme)
+    private val messageTextSize = MutableStateFlow(messageTextSize)
     private val roomListActivityVisibility = MutableStateFlow(roomListActivityVisibility)
     private val liveLocationMinimumDistanceUpdate = MutableStateFlow(liveLocationMinimumDistanceUpdate)
     private val logLevel = MutableStateFlow(logLevel)
@@ -125,6 +128,14 @@ class InMemoryAppPreferencesStore(
 
     override fun getThemeFlow(): Flow<String?> {
         return theme
+    }
+
+    override suspend fun setMessageTextSize(sizeSp: Int) {
+        messageTextSize.value = sizeSp
+    }
+
+    override fun getMessageTextSizeFlow(): Flow<Int> {
+        return messageTextSize
     }
 
     override suspend fun setLiveLocationMinimumDistanceInMetersUpdate(value: Int) {

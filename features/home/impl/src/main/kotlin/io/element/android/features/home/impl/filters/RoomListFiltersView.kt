@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,7 +94,7 @@ fun RoomListFiltersView(
             )
         )
     }
-    val previousFilters = remember { mutableStateOf(listOf<RoomListFilter>()) }
+    val previousFilters = remember { mutableStateOf(emptyList<RoomListFilter>()) }
     LazyRow(
         contentPadding = PaddingValues(start = 8.dp, end = 16.dp),
         modifier = modifier.fillMaxWidth(),
@@ -150,8 +151,10 @@ private fun RoomListClearFiltersButton(
             .clip(CircleShape)
             .background(ElementTheme.colors.bgActionPrimaryRest)
             .clickable(
-                onClick = onClick,
+                interactionSource = null,
+                indication = ripple(focusRingShape = CircleShape),
                 role = Role.Button,
+                onClick = onClick,
             )
             .padding(4.dp)
     ) {

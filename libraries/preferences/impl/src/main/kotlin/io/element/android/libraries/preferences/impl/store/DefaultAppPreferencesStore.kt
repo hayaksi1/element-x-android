@@ -22,6 +22,7 @@ import io.element.android.libraries.matrix.api.media.MediaPreviewValue
 import io.element.android.libraries.matrix.api.tracing.LogLevel
 import io.element.android.libraries.matrix.api.tracing.TraceLogPack
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
+import io.element.android.libraries.preferences.api.store.MessageTextSize
 import io.element.android.libraries.preferences.api.store.NotificationSound
 import io.element.android.libraries.preferences.api.store.NotificationSound.Companion.toStored
 import io.element.android.libraries.preferences.api.store.NotificationSoundChannelConfig
@@ -37,6 +38,7 @@ private val conversationNotificationsKey = booleanPreferencesKey("conversationNo
 private val showDeveloperSettingsKey = booleanPreferencesKey("showDeveloperSettings")
 private val customElementCallBaseUrlKey = stringPreferencesKey("elementCallBaseUrl")
 private val themeKey = stringPreferencesKey("theme")
+private val messageTextSizeKey = intPreferencesKey("messageTextSize")
 private val roomListActivityVisibilityKey = stringPreferencesKey("roomListActivityVisibility")
 private val hideInviteAvatarsKey = booleanPreferencesKey("hideInviteAvatars")
 private val otherAccountsExpandedKey = booleanPreferencesKey("otherAccountsExpanded")
@@ -154,6 +156,19 @@ class DefaultAppPreferencesStore(
         }
     }
 
+    override suspend fun setMessageTextSize(sizeSp: Int) {
+        store.edit { prefs ->
+            prefs[messageTextSizeKey] = sizeSp.coerceIn(MessageTextSize.range)
+        }
+    }
+
+    override fun getMessageTextSizeFlow(): Flow<Int> {
+        return store.data.map { prefs ->
+            // Coerce on read too, so a value written by another version still lands in a size we can render.
+            prefs[messageTextSizeKey]?.coerceIn(MessageTextSize.range) ?: MessageTextSize.DEFAULT
+        }
+    }
+
     override suspend fun setOtherAccountsExpanded(expanded: Boolean) {
         store.edit { prefs ->
             prefs[otherAccountsExpandedKey] = expanded
@@ -239,7 +254,7 @@ class DefaultAppPreferencesStore(
                 ?.split(",")
                 ?.mapNotNull { value -> TraceLogPack.entries.find { it.key == value } }
                 ?.toSet()
-                ?: emptySet()
+                .orEmpty()
         }
     }
 
@@ -335,7 +350,7 @@ private fun Preferences.readHomeserverHistory(): List<String> {
     return this[homeserverHistoryKey]
         ?.split(HOMESERVER_HISTORY_DELIMITER)
         ?.filter { it.isNotEmpty() }
-        ?: emptyList()
+        .orEmpty()
 }
 
 private fun BuildMeta.defaultLogLevel(): LogLevel {

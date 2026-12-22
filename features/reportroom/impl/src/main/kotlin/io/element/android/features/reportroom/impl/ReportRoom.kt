@@ -44,7 +44,7 @@ class DefaultReportRoom(
         room.use {
             if (shouldReport) {
                 room
-                    .reportRoom(reason.takeIf { it.isNotBlank() })
+                    .reportRoom(reason.takeIf(String::isNotBlank))
                     .onFailure {
                         return Result.failure(ReportRoom.Exception.ReportRoomFailed)
                     }

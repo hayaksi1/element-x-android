@@ -79,7 +79,7 @@ class HomeFlowNode(
     @Assisted buildContext: BuildContext,
     @Assisted plugins: List<Plugin>,
     private val matrixClient: MatrixClient,
-    private val presenter: HomePresenter,
+    presenter: HomePresenter,
     private val inviteFriendsUseCase: InviteFriendsUseCase,
     private val analyticsService: AnalyticsService,
     private val acceptDeclineInviteView: AcceptDeclineInviteView,
@@ -314,7 +314,7 @@ class HomeFlowNode(
                             // Cannot happen
                         }
 
-                        override fun forwardEvent(eventId: EventId, fromPinnedEvents: Boolean) {
+                        override fun forwardEvent(eventId: EventId) {
                             // Cannot happen
                         }
                     },

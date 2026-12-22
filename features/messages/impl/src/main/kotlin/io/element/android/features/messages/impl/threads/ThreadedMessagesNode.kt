@@ -39,6 +39,7 @@ import io.element.android.features.messages.impl.actionlist.model.TimelineItemAc
 import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerEvent
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerPresenter
+import io.element.android.features.messages.impl.messagecomposer.composerEmojiPickerContent
 import io.element.android.features.messages.impl.timeline.TimelineController
 import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.TimelinePresenter
@@ -74,7 +75,6 @@ import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.alias.matches
 import io.element.android.libraries.matrix.api.room.errors.FocusEventException
 import io.element.android.libraries.matrix.api.timeline.Timeline
-import io.element.android.libraries.matrix.api.timeline.TimelineProvider
 import io.element.android.libraries.matrix.api.timeline.item.TimelineItemDebugInfo
 import io.element.android.libraries.matrix.ui.model.getBestName
 import io.element.android.libraries.ui.strings.CommonStrings
@@ -151,12 +151,12 @@ class ThreadedMessagesNode(
 
     interface Callback : Plugin {
         fun handleEventClick(timelineMode: Timeline.Mode, event: TimelineItem.Event, canUseOverlay: Boolean): Boolean
-        fun handleGalleryItemClick(timelineMode: Timeline.Mode, event: TimelineItem.Event, galleryItemIndex: Int, canUseOverlay: Boolean): Boolean
+        fun handleGalleryItemClick(event: TimelineItem.Event, galleryItemIndex: Int, canUseOverlay: Boolean): Boolean
         fun navigateToPreviewAttachments(attachments: ImmutableList<Attachment>, inReplyToEventId: EventId?, caption: String?)
         fun navigateToRoomMemberDetails(userId: UserId)
         fun handlePermalinkClick(data: PermalinkData)
         fun navigateToEventDebugInfo(eventId: EventId?, debugInfo: TimelineItemDebugInfo)
-        fun handleForwardEventClick(eventIds: List<EventId>, timelineProvider: TimelineProvider)
+        fun handleForwardEventClick(eventIds: List<EventId>)
         fun navigateToReportMessage(eventId: EventId, senderId: UserId)
         fun navigateToSendLocation()
         fun navigateToCreatePoll()
@@ -251,8 +251,8 @@ class ThreadedMessagesNode(
         callback.navigateToEventDebugInfo(eventId, debugInfo)
     }
 
-    override fun forwardEvents(eventIds: List<EventId>, timelineProvider: TimelineProvider) {
-        callback.handleForwardEventClick(eventIds, timelineProvider)
+    override fun forwardEvents(eventIds: List<EventId>) {
+        callback.handleForwardEventClick(eventIds)
     }
 
     override fun exitTimelineSelection() {
@@ -316,7 +316,12 @@ class ThreadedMessagesNode(
                 OnLifecycleEvent { _, event ->
                     when (event) {
                         Lifecycle.Event.ON_PAUSE -> state.composerState.eventSink(MessageComposerEvent.SaveDraft)
-                        else -> Unit
+                        Lifecycle.Event.ON_CREATE,
+                        Lifecycle.Event.ON_START,
+                        Lifecycle.Event.ON_RESUME,
+                        Lifecycle.Event.ON_STOP,
+                        Lifecycle.Event.ON_DESTROY,
+                        Lifecycle.Event.ON_ANY -> Unit
                     }
                 }
 
@@ -340,15 +345,10 @@ class ThreadedMessagesNode(
                     },
                     onGalleryEventItemClick = { isLive, event, index ->
                         timelineController?.let { controller ->
-                            if (isLive) {
-                                callback.handleGalleryItemClick(controller.mainTimelineMode(), event, index, canUseOverlay)
+                            if (isLive || controller.detachedTimelineMode() != null) {
+                                callback.handleGalleryItemClick(event, index, canUseOverlay)
                             } else {
-                                val detachedTimelineMode = controller.detachedTimelineMode()
-                                if (detachedTimelineMode != null) {
-                                    callback.handleGalleryItemClick(detachedTimelineMode, event, index, canUseOverlay)
-                                } else {
-                                    false
-                                }
+                                false
                             }
                         } == true
                     },
@@ -379,6 +379,7 @@ class ThreadedMessagesNode(
                             emojiPickerRenderer = emojiPickerRenderer,
                         )
                     },
+                    composerEmojiPicker = composerEmojiPickerContent(state.composerState, emojiPickerRenderer),
                     onThreadsListClick = {},
                     onSearchClick = {},
                 )
@@ -388,7 +389,10 @@ class ThreadedMessagesNode(
                     onSelectAction = { action, target ->
                         when (action) {
                             is ModerationAction.DisplayProfile -> callback.navigateToRoomMemberDetails(target.userId)
-                            else -> state.roomMemberModerationState.eventSink(RoomMemberModerationEvent.ProcessAction(action, target))
+                            ModerationAction.KickUser,
+                            ModerationAction.BanUser,
+                            ModerationAction.UnbanUser,
+                            is ModerationAction.ChangeRole -> state.roomMemberModerationState.eventSink(RoomMemberModerationEvent.ProcessAction(action, target))
                         }
                     },
                     onAvatarClick = { user ->

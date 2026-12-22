@@ -15,6 +15,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.MessageFormat
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Document.OutputSettings
+import org.jsoup.nodes.TextNode
 import org.jsoup.safety.Safelist
 
 /**
@@ -64,30 +65,28 @@ private fun fixMentions(
     }
 }
 
-/** Custom Html to DOM parser, based on the one included in the rich text editor library. */
-private object CustomHtmlToDomParser {
-    fun document(html: String): Document {
-        val outputSettings = OutputSettings().prettyPrint(false).indentAmount(0)
-        val cleanHtml = Jsoup.clean(html.withHeadingsAsBoldParagraphs().withSummariesAsParagraphs(), "", safeList, outputSettings)
-        return Jsoup.parse(cleanHtml).also { document ->
-            document.select("s, strike").forEach { it.tagName("del") }
-        }
-    }
-
-    private fun String.withHeadingsAsBoldParagraphs(): String {
-        if (!contains("<h", ignoreCase = true)) return this
-        val document = Jsoup.parseBodyFragment(this)
-        val headings = document.select("h1, h2, h3, h4, h5, h6")
-        if (headings.isEmpty()) return this
-        for (heading in headings) {
+/**
+ * Returns this [Document] with its headings turned into bold paragraphs, so that a plain text rendering does not merge a heading with the text following it.
+ */
+internal fun Document.withHeadingsAsBoldParagraphs(): Document {
+    if (select(HEADINGS_QUERY).isEmpty()) return this
+    return clone().also { document ->
+        for (heading in document.select(HEADINGS_QUERY)) {
             val bold = document.createElement("b")
-            for (child in heading.childNodes().toList()) {
-                bold.appendChild(child)
-            }
+            bold.appendChildren(heading.childNodes().toList())
             heading.appendChild(bold)
             heading.tagName("p")
+            heading.after(TextNode("\n"))
         }
-        return document.body().html()
+    }
+}
+
+private const val HEADINGS_QUERY = "h1, h2, h3, h4, h5, h6"
+
+private object HtmlToDomCleaner {
+    fun clean(html: String): String {
+        val outputSettings = OutputSettings().prettyPrint(false).indentAmount(0)
+        return Jsoup.clean(html.withSummariesAsParagraphs(), "", safeList, outputSettings)
     }
 
     /**
@@ -96,7 +95,9 @@ private object CustomHtmlToDomParser {
      */
     private fun String.withSummariesAsParagraphs(): String {
         if (!contains("<summary", ignoreCase = true)) return this
-        val body = Jsoup.parseBodyFragment(this).body()
+        val document = Jsoup.parseBodyFragment(this)
+        document.outputSettings().prettyPrint(false)
+        val body = document.body()
         body.getElementsByTag("summary").forEach { it.tagName("p") }
         return body.html()
     }
@@ -132,4 +133,13 @@ private object CustomHtmlToDomParser {
         .addAttributes("a", "href", "data-mention-type", "contenteditable")
         .addAttributes("ol", "start")
         .addAttributes("code", "class")
+}
+
+/** Custom Html to DOM parser, based on the one included in the rich text editor library. */
+private object CustomHtmlToDomParser {
+    fun document(html: String): Document {
+        return Jsoup.parse(HtmlToDomCleaner.clean(html)).also { document ->
+            document.select("s, strike").forEach { it.tagName("del") }
+        }
+    }
 }

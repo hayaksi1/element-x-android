@@ -72,6 +72,15 @@ class ToPlainTextTest : RobolectricTest() {
     }
 
     @Test
+    fun `FormattedBody toPlainText - separates a summary from the text following it`() {
+        val formattedBody = FormattedBody(
+            format = MessageFormat.HTML,
+            body = "<details><summary>Build log</summary>All tests passed</details>"
+        )
+        assertThat(formattedBody.toPlainText(permalinkParser = FakePermalinkParser())).isEqualTo("Build log All tests passed")
+    }
+
+    @Test
     fun `FormattedBody toPlainText - returns null if the format is not HTML`() {
         val formattedBody = FormattedBody(
             format = MessageFormat.UNKNOWN,
@@ -199,7 +208,7 @@ class ToPlainTextTest : RobolectricTest() {
             body = "\uD83D\uDE1C",
             formatted = FormattedBody(
                 format = MessageFormat.HTML,
-                body = "<img data-mx-emoticon src=\"mxc://matrix.org/anImage\" height=\"32\" width=\"32\" alt=\"\uD83D\uDE1C\" />"
+                body = """<img data-mx-emoticon src="mxc://matrix.org/anImage" height="32" width="32" alt="😜" />"""
             )
         )
         assertThat(messageType.toPlainText(permalinkParser = FakePermalinkParser())).isEqualTo("\uD83D\uDE1C")

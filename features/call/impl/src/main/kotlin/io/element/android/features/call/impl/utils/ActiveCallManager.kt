@@ -237,10 +237,10 @@ class DefaultActiveCallManager(
         }
         if (currentActiveCall.callState is CallState.Ringing) {
             // Decline the call
-            val notificationData = currentActiveCall.callState.notificationData
-            matrixClientProvider.getOrRestore(notificationData.sessionId).getOrNull()
-                ?.getRoom(notificationData.roomId)
-                ?.use { it.declineCall(notificationData.eventId) }
+            val ringingNotificationData = currentActiveCall.callState.notificationData
+            matrixClientProvider.getOrRestore(ringingNotificationData.sessionId).getOrNull()
+                ?.getRoom(ringingNotificationData.roomId)
+                ?.use { it.declineCall(ringingNotificationData.eventId) }
                 ?.onFailure {
                     Timber.e(it, "Failed to decline incoming call")
                 }

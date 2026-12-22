@@ -91,6 +91,7 @@ class KonsistPreviewTest {
         "BackgroundVerticalGradientPreview",
         "ColorAliasesPreview",
         "EmojiItemWithPopupPreview",
+        "EmojiPickerViewWithBackspacePreview",
         "FocusedEventPreview",
         "GradientFloatingActionButtonCircleShapePreview",
         "HeaderFooterPageScrollablePreview",
@@ -115,20 +116,6 @@ class KonsistPreviewTest {
         "MessagesViewWithIdentityChangePreview",
         "PendingMemberRowWithLongNamePreview",
         "PinUnlockViewInAppPreview",
-        "PollAnswerViewDisclosedNotSelectedPreview",
-        "PollAnswerViewDisclosedSelectedPreview",
-        "PollAnswerViewEndedSelectedPreview",
-        "PollAnswerViewEndedWinnerNotSelectedPreview",
-        "PollAnswerViewEndedWinnerSelectedPreview",
-        "PollAnswerViewUndisclosedNotSelectedPreview",
-        "PollAnswerViewUndisclosedSelectedPreview",
-        "PollContentViewCreatorEditablePreview",
-        "PollContentViewCreatorEndedPreview",
-        "PollContentViewCreatorPreview",
-        "PollContentViewDisclosedPreview",
-        "PollContentViewEndedPreview",
-        "PollContentViewMultipleSelectionPreview",
-        "PollContentViewUndisclosedPreview",
         "ProgressDialogWithContentPreview",
         "ProgressDialogWithTextAndContentPreview",
         "ReadReceiptBottomSheetPreview",
@@ -153,6 +140,7 @@ class KonsistPreviewTest {
         "TextComposerSimplePreview",
         "TextComposerVoiceNotEncryptedPreview",
         "TextComposerVoicePreview",
+        "TextComposerWithEmojiButtonPreview",
         "TextFieldDialogWithErrorPreview",
         "TimelineItemAttachmentsViewScanningContentFailedPreview",
         "TimelineItemAudioViewScanningContentPreview",
@@ -205,10 +193,8 @@ class KonsistPreviewTest {
             .functions()
             .withAllAnnotationsOf(PreviewsDayNight::class)
             .withName(previewNameExceptions)
-            .let {
-                it.forEach { function ->
-                    names.remove(function.name)
-                }
+            .forEach { function ->
+                names.remove(function.name)
             }
         assertThat(names).isEmpty()
     }

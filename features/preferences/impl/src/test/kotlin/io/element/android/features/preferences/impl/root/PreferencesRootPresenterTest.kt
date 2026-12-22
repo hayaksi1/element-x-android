@@ -140,6 +140,17 @@ class PreferencesRootPresenterTest {
     }
 
     @Test
+    fun `present - the stored message text size reaches the state`() = runTest {
+        val appPreferencesStore = InMemoryAppPreferencesStore().apply {
+            setMessageTextSize(20)
+        }
+        createPreferencesRootPresenter(appPreferencesStore = appPreferencesStore).test {
+            consumeItemsUntilPredicate { it.messageTextSize == 20 }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `present - markdown on off`() = runTest {
         val sessionPreferencesStore = InMemorySessionPreferencesStore()
         createPreferencesRootPresenter(sessionPreferencesStore = sessionPreferencesStore).test {

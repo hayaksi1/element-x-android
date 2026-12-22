@@ -22,6 +22,7 @@ import io.element.android.features.messages.impl.timeline.model.TimelineItemThre
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemRoomMembershipContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStateContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextContent
+import io.element.android.features.messages.impl.timeline.model.virtual.TimelineItemReadMarkerModel
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.dateformatter.test.FakeDateFormatter
 import io.element.android.libraries.eventformatter.api.TimelineEventFormatter
@@ -349,6 +350,161 @@ class TimelineItemsFactoryTest {
     }
 
     @Test
+    fun `a read marker with nothing after it is not rendered`() = runTest {
+        val factory = aTimelineItemsFactory(
+            config = TimelineItemsFactoryConfig(computeReadReceipts = false, computeReactions = false)
+        )
+        val items = listOf(
+            MatrixTimelineItem.Event(
+                uniqueId = UniqueId("event-0"),
+                event = anEventTimelineItem(sender = A_USER_ID, content = aMessageContent(body = "A regular message")),
+            ),
+            MatrixTimelineItem.Virtual(
+                uniqueId = UniqueId("read-marker"),
+                virtual = VirtualTimelineItem.ReadMarker,
+            ),
+        )
+        factory.timelineItems.test {
+            factory.replaceWith(timelineItems = items)
+            val rendered = awaitItem()
+            assertThat(rendered.map { it.isReadMarker() }).containsExactly(false)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a read marker followed by an event is rendered`() = runTest {
+        val factory = aTimelineItemsFactory(
+            config = TimelineItemsFactoryConfig(computeReadReceipts = false, computeReactions = false)
+        )
+        val items = listOf(
+            MatrixTimelineItem.Event(
+                uniqueId = UniqueId("event-0"),
+                event = anEventTimelineItem(sender = A_USER_ID, content = aMessageContent(body = "A regular message")),
+            ),
+            MatrixTimelineItem.Virtual(
+                uniqueId = UniqueId("read-marker"),
+                virtual = VirtualTimelineItem.ReadMarker,
+            ),
+            MatrixTimelineItem.Event(
+                uniqueId = UniqueId("event-1"),
+                event = anEventTimelineItem(sender = A_USER_ID, content = aMessageContent(body = "An unread message")),
+            ),
+        )
+        factory.timelineItems.test {
+            factory.replaceWith(timelineItems = items)
+            val rendered = awaitItem()
+            assertThat(rendered.map { it.isReadMarker() }).containsExactly(false, true, false).inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a read marker which is the only item is kept`() = runTest {
+        val factory = aTimelineItemsFactory(
+            config = TimelineItemsFactoryConfig(computeReadReceipts = false, computeReactions = false)
+        )
+        val items = listOf(
+            MatrixTimelineItem.Virtual(
+                uniqueId = UniqueId("read-marker"),
+                virtual = VirtualTimelineItem.ReadMarker,
+            ),
+        )
+        factory.timelineItems.test {
+            factory.replaceWith(timelineItems = items)
+            val rendered = awaitItem()
+            assertThat(rendered.map { it.isReadMarker() }).containsExactly(true)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private fun TimelineItem.isReadMarker(): Boolean {
+        return (this as? TimelineItem.Virtual)?.model is TimelineItemReadMarkerModel
+    }
+
+    @Test
+    fun `a membership event that changed nothing is not rendered`() = runTest {
+        val factory = aTimelineItemsFactory(
+            config = TimelineItemsFactoryConfig(
+                computeReadReceipts = false,
+                computeReactions = false,
+            )
+        )
+        val items = listOf(
+            MatrixTimelineItem.Event(
+                uniqueId = UniqueId("event-0"),
+                event = anEventTimelineItem(
+                    sender = A_USER_ID,
+                    content = aRoomMembershipContent(change = MembershipChange.NONE),
+                ),
+            ),
+            MatrixTimelineItem.Event(
+                uniqueId = UniqueId("event-1"),
+                event = anEventTimelineItem(
+                    sender = A_USER_ID,
+                    content = aRoomMembershipContent(change = MembershipChange.JOINED),
+                ),
+            ),
+            MatrixTimelineItem.Event(
+                uniqueId = UniqueId("event-2"),
+                event = anEventTimelineItem(
+                    sender = A_USER_ID,
+                    content = aMessageContent(body = "A regular message"),
+                ),
+            ),
+        )
+        factory.timelineItems.test {
+            factory.replaceWith(
+                timelineItems = items,
+            )
+            val contents = awaitItem()
+                .filterIsInstance<TimelineItem.Event>()
+                .map { it.content }
+            assertThat(contents.filterIsInstance<TimelineItemRoomMembershipContent>()).hasSize(1)
+            assertThat(contents).hasSize(2)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `removed messages are left out when the user has turned them off`() = runTest {
+        val factory = aTimelineItemsFactory(
+            config = TimelineItemsFactoryConfig(
+                computeReadReceipts = false,
+                computeReactions = false,
+            )
+        )
+        val items = listOf(
+            MatrixTimelineItem.Event(
+                uniqueId = UniqueId("event-0"),
+                event = anEventTimelineItem(
+                    sender = A_USER_ID,
+                    content = aRedactedContent(),
+                ),
+            ),
+            MatrixTimelineItem.Event(
+                uniqueId = UniqueId("event-1"),
+                event = anEventTimelineItem(
+                    sender = A_USER_ID,
+                    content = aMessageContent(body = "A regular message"),
+                ),
+            ),
+        )
+        factory.timelineItems.test {
+            factory.replaceWith(
+                timelineItems = items,
+                renderRedactedMessages = false,
+            )
+            val contents = awaitItem()
+                .filterIsInstance<TimelineItem.Event>()
+                .map { it.content }
+            assertThat(contents).hasSize(1)
+            assertThat(contents.first()).isInstanceOf(TimelineItemTextContent::class.java)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `a custom state event is not emitted and does not split the group around it`() = runTest {
         val factory = aTimelineItemsFactory(
             config = TimelineItemsFactoryConfig(
@@ -482,88 +638,6 @@ class TimelineItemsFactoryTest {
     private fun aFakeTimelineEventFormatter() = object : TimelineEventFormatter {
         override fun format(content: EventContent, isOutgoing: Boolean, sender: UserId, senderDisambiguatedDisplayName: String): CharSequence? {
             return if (content is RoomMembershipContent && content.change == null) null else A_STATE_EVENT_BODY
-        }
-    }
-
-    @Test
-    fun `removed messages are left out when the user has turned them off`() = runTest {
-        val factory = aTimelineItemsFactory(
-            config = TimelineItemsFactoryConfig(
-                computeReadReceipts = false,
-                computeReactions = false,
-            )
-        )
-        val items = listOf(
-            MatrixTimelineItem.Event(
-                uniqueId = UniqueId("event-0"),
-                event = anEventTimelineItem(
-                    sender = A_USER_ID,
-                    content = aRedactedContent(),
-                ),
-            ),
-            MatrixTimelineItem.Event(
-                uniqueId = UniqueId("event-1"),
-                event = anEventTimelineItem(
-                    sender = A_USER_ID,
-                    content = aMessageContent(body = "A regular message"),
-                ),
-            ),
-        )
-        factory.timelineItems.test {
-            factory.replaceWith(
-                timelineItems = items,
-                renderRedactedMessages = false,
-            )
-            val contents = awaitItem()
-                .filterIsInstance<TimelineItem.Event>()
-                .map { it.content }
-            assertThat(contents).hasSize(1)
-            assertThat(contents.first()).isInstanceOf(TimelineItemTextContent::class.java)
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `a membership event that changed nothing is not rendered`() = runTest {
-        val factory = aTimelineItemsFactory(
-            config = TimelineItemsFactoryConfig(
-                computeReadReceipts = false,
-                computeReactions = false,
-            )
-        )
-        val items = listOf(
-            MatrixTimelineItem.Event(
-                uniqueId = UniqueId("event-0"),
-                event = anEventTimelineItem(
-                    sender = A_USER_ID,
-                    content = aRoomMembershipContent(change = MembershipChange.NONE),
-                ),
-            ),
-            MatrixTimelineItem.Event(
-                uniqueId = UniqueId("event-1"),
-                event = anEventTimelineItem(
-                    sender = A_USER_ID,
-                    content = aRoomMembershipContent(change = MembershipChange.JOINED),
-                ),
-            ),
-            MatrixTimelineItem.Event(
-                uniqueId = UniqueId("event-2"),
-                event = anEventTimelineItem(
-                    sender = A_USER_ID,
-                    content = aMessageContent(body = "A regular message"),
-                ),
-            ),
-        )
-        factory.timelineItems.test {
-            factory.replaceWith(
-                timelineItems = items,
-            )
-            val contents = awaitItem()
-                .filterIsInstance<TimelineItem.Event>()
-                .map { it.content }
-            assertThat(contents.filterIsInstance<TimelineItemRoomMembershipContent>()).hasSize(1)
-            assertThat(contents).hasSize(2)
-            cancelAndIgnoreRemainingEvents()
         }
     }
 

@@ -9,7 +9,6 @@
 package io.element.android.x
 
 import android.app.Application
-import android.os.StrictMode
 import androidx.compose.material3.ComposeMaterial3Flags.isAnchoredDraggableComponentsStrictOffsetCheckEnabled
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.startup.AppInitializer
@@ -17,15 +16,14 @@ import androidx.work.Configuration
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.createGraphFactory
 import io.element.android.call.ui.ElementCallActivity
+import io.element.android.features.rageshake.api.logs.ApplicationInfoLogger
 import io.element.android.libraries.architecture.bindings
 import io.element.android.libraries.di.DependencyInjectionGraphOwner
-import io.element.android.libraries.matrix.api.SdkMetadata
 import io.element.android.libraries.workmanager.api.di.MetroWorkerFactory
 import io.element.android.x.call.ElementCallActivityHostDelegate
 import io.element.android.x.di.AppBindings
 import io.element.android.x.di.AppGraph
 import io.element.android.x.di.ApplicationBindings
-import io.element.android.x.info.logApplicationInfo
 import io.element.android.x.initializer.CacheCleanerInitializer
 import io.element.android.x.initializer.CrashInitializer
 import io.element.android.x.initializer.PlatformInitializer
@@ -46,13 +44,11 @@ class ElementXApplication private constructor(
         .setWorkerFactory(MetroWorkerFactory(graph.workerProviders))
         .build()
 
-    @Inject lateinit var sdkMetadata: SdkMetadata
+    @Inject lateinit var applicationInfoLogger: ApplicationInfoLogger
 
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate() {
         super.onCreate()
-
-        enableStrictMode()
 
         AppInitializer.getInstance(this).apply {
             initializeComponent(CrashInitializer::class.java)
@@ -62,22 +58,10 @@ class ElementXApplication private constructor(
 
         bindings<ApplicationBindings>().inject(this)
         elementCallActivityHost.bind { bindings<AppBindings>().nativeCallScreenHost() }
-        logApplicationInfo(this, sdkMetadata.sdkGitSha)
+        applicationInfoLogger.log()
 
         // Disable the strict offset check for anchored draggable components, as it can cause issues with bottom sheets.
         // Remove once https://issuetracker.google.com/issues/477038695 is fixed.
         isAnchoredDraggableComponentsStrictOffsetCheckEnabled = false
-    }
-
-    private fun enableStrictMode() {
-        // Workaround to avoid NetworkOnMainThreadException when using the network on the main thread.
-        // This is a temporary solution to rustls doing the certificate verification using blocking network requests.
-        // It should be removed once the underlying issue is fixed.
-        StrictMode.setThreadPolicy(
-            StrictMode.ThreadPolicy.Builder()
-                .detectNetwork()
-                .penaltyLog()
-                .build()
-        )
     }
 }

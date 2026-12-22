@@ -18,7 +18,7 @@ import io.element.android.libraries.workmanager.api.WorkActivityState
 import io.element.android.libraries.workmanager.api.WorkManagerRequestType
 import io.element.android.libraries.workmanager.api.WorkManagerScheduler
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import timber.log.Timber
 
 @SingleIn(AppScope::class)
@@ -32,20 +32,11 @@ class DefaultMessageSearchIndexer(
     }
 
     override fun userSweepActivityFlow(sessionId: SessionId): Flow<MessageSearchSweepActivity> {
-        // Two tags, two meanings. RUNNING comes from the shared tag: a sweep that is executing is
-        // indexing regardless of who started it, and reporting a running background sweep as
-        // "paused" would offer a Resume button for work already in flight. WAITING comes from the
-        // user-only marker tag: the background sweep is enqueued on every client start, so the
-        // shared tag being ENQUEUED is the steady state and says nothing about what the user asked.
-        return combine(
-            workManagerScheduler.workStateFlow(sessionId, WorkManagerRequestType.SEARCH_BACKFILL),
-            workManagerScheduler.workStateFlow(sessionId, WorkManagerRequestType.SEARCH_BACKFILL_USER),
-        ) { anySweep, userSweep ->
-            when {
-                anySweep == WorkActivityState.RUNNING || userSweep == WorkActivityState.RUNNING ->
-                    MessageSearchSweepActivity.RUNNING
-                userSweep == WorkActivityState.ENQUEUED -> MessageSearchSweepActivity.WAITING
-                else -> MessageSearchSweepActivity.NONE
+        return workManagerScheduler.workStateFlow(sessionId, WorkManagerRequestType.SEARCH_BACKFILL_USER).map { userSweep ->
+            when (userSweep) {
+                WorkActivityState.RUNNING -> MessageSearchSweepActivity.RUNNING
+                WorkActivityState.ENQUEUED -> MessageSearchSweepActivity.WAITING
+                WorkActivityState.NONE -> MessageSearchSweepActivity.NONE
             }
         }
     }
@@ -56,8 +47,6 @@ class DefaultMessageSearchIndexer(
     }
 
     override fun cancelSweep(sessionId: SessionId) {
-        // The user-initiated request carries the SEARCH_BACKFILL tag too, so one cancel reaches
-        // both it and any background request.
-        workManagerScheduler.cancel(sessionId, WorkManagerRequestType.SEARCH_BACKFILL)
+        workManagerScheduler.cancel(sessionId, WorkManagerRequestType.SEARCH_BACKFILL_USER)
     }
 }

@@ -9,6 +9,7 @@
 package io.element.android.features.login.impl.login
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -96,15 +97,15 @@ fun LoginModeView(
                 }
                 is AccountCreationNotSupported -> {
                     ErrorDialog(
-                        content = stringResource(CommonStrings.error_account_creation_not_possible),
+                        content = stringResource(R.string.error_account_creation_not_possible),
                         onSubmit = onClearError,
                     )
                 }
                 is AuthenticationException.AccountAlreadyLoggedIn -> {
                     // Ref: https://www.figma.com/design/kEAcfun9iSpszeUDvdKZ6b/ER-351--Multi-account-in-EX?node-id=1242-18532
                     ErrorDialog(
-                        title = stringResource(CommonStrings.error_account_already_logged_in_title),
-                        content = stringResource(CommonStrings.error_account_already_logged_in, error.userId),
+                        title = stringResource(R.string.error_account_already_logged_in_title),
+                        content = stringResource(R.string.error_account_already_logged_in, error.userId),
                         onSubmit = onClearError,
                     )
                 }
@@ -144,6 +145,7 @@ internal fun LoginModeViewPreview(@PreviewParameter(LoginModeViewErrorPreviewPar
 }
 
 @Composable
+@ReadOnlyComposable
 private fun invalidHomeserverMessage(supportContact: String?): String {
     val message = stringResource(R.string.screen_change_server_error_invalid_homeserver)
     return if (supportContact == null) {

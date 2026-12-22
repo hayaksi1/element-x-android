@@ -8,6 +8,7 @@
 package io.element.android.libraries.htmlrenderer.api.ui
 
 import android.content.ClipData
+import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,14 +27,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
@@ -63,6 +67,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -75,14 +80,20 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.designsystem.components.linkify
 import io.element.android.libraries.designsystem.text.toPx
+import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
+import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
+import io.element.android.libraries.designsystem.utils.snackbar.LocalSnackbarDispatcher
+import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.htmlrenderer.api.BlockNode
 import io.element.android.libraries.htmlrenderer.api.CodeBlockNode
 import io.element.android.libraries.htmlrenderer.api.DocumentNode
@@ -103,6 +114,9 @@ import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.launch
+
+internal const val MAX_MENTION_PILL_TEXT_LENGTH = 20
+private const val EVENT_LINK_PILL_PREFIX = "💬 > "
 
 /**
  * Renders a parsed message tree ([DocumentNode]) as native Compose content.
@@ -293,7 +307,6 @@ private fun TextBlock(
 }
 
 /** Maps an `<h1>`–`<h6>` [level] to a Compound typography style, largest first. */
-@Composable
 private fun headerTextStyle(level: Int): TextStyle = when (level) {
     // For safety reasons, use the same style for H1 and H2, to avoid people using H1 for 'shouting' spam that fills the timeline with huge text
     1, 2 -> ElementTheme.typography.fontHeadingLgBold
@@ -311,66 +324,116 @@ private fun CodeBlockView(
     val coroutineScope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
     val localClipboard = LocalClipboard.current
+    val snackbarDispatcher = LocalSnackbarDispatcher.current
     val clipDataLabel = stringResource(CommonStrings.common_code_block)
-    Box(
+    fun copyCode() {
+        coroutineScope.launch {
+            localClipboard.setClipEntry(ClipEntry(ClipData.newPlainText(clipDataLabel, node.code)))
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                snackbarDispatcher.post(SnackbarMessage(CommonStrings.common_copied_to_clipboard))
+            }
+        }
+    }
+    Column(
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
             .border(width = 1.dp, color = ElementTheme.colors.borderInteractiveSecondary, shape = RoundedCornerShape(8.dp))
             .background(ElementTheme.colors.bgSubtleSecondary)
-            .height(IntrinsicSize.Min)
+            .width(IntrinsicSize.Max)
             .combinedClickable(
+                interactionSource = null,
+                indication = ripple(focusRingShape = RoundedCornerShape(8.dp)),
                 onClick = {},
-                onLongClick = {
-                    coroutineScope.launch {
-                        localClipboard.setClipEntry(ClipEntry(ClipData.newPlainText(clipDataLabel, node.code)))
-                    }
-                },
+                onLongClick = ::copyCode,
                 onLongClickLabel = stringResource(CommonStrings.action_copy_to_clipboard),
             ),
     ) {
-        Text(
-            modifier = Modifier.horizontalScroll(scrollState).padding(horizontal = 12.dp, vertical = 8.dp),
-            text = node.code,
-            style = ElementTheme.typography.fontBodySmRegular.copy(fontFamily = FontFamily.Monospace),
-            color = ElementTheme.colors.textPrimary,
-            softWrap = false,
-        )
-
-        // Previews and screenshots can't render the fading edge gradients properly, everything is obscured by them, so we skip them in the preview mode.
-        if (LocalInspectionMode.current.not() && (scrollState.canScrollForward || scrollState.canScrollBackward)) {
-            val progress by remember {
-                derivedStateOf {
-                    scrollState.value.toFloat() / scrollState.maxValue
-                }
-            }
-
-            val alpha by animateFloatAsState(targetValue = progress, label = "CodeBlockViewScrollAlpha")
-
-            // Draw a fading edge gradient at the left and right of the code block, to hint that it is horizontally scrollable.
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(ElementTheme.colors.bgSubtleTertiary.copy(alpha = alpha), Color.Transparent),
-                            startX = 0f,
-                            endX = CodeBlockFadingEdgeWidth.toPx(),
-                        )
-                    )
+        if (node.language != null) {
+            Text(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                text = node.language,
+                style = ElementTheme.typography.fontBodySmMedium,
+                color = ElementTheme.colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(Color.Transparent, ElementTheme.colors.bgSubtleTertiary.copy(alpha = 1f - alpha)),
-                            startX = scrollState.viewportSize - CodeBlockFadingEdgeWidth.toPx(),
-                            endX = scrollState.viewportSize.toFloat(),
-                        )
-                    )
-            )
+            HorizontalDivider(color = ElementTheme.colors.borderInteractiveSecondary)
         }
+        Box(modifier = Modifier.height(IntrinsicSize.Min)) {
+            Text(
+                modifier = Modifier.horizontalScroll(scrollState).padding(horizontal = 12.dp, vertical = 8.dp),
+                text = node.code,
+                style = ElementTheme.typography.fontBodySmRegular.copy(fontFamily = FontFamily.Monospace),
+                color = ElementTheme.colors.textPrimary,
+                softWrap = false,
+            )
+
+            // Previews and screenshots can't render the fading edge gradients properly, everything is obscured by them, so we skip them in the preview mode.
+            if (LocalInspectionMode.current.not() && (scrollState.canScrollForward || scrollState.canScrollBackward)) {
+                val progress by remember {
+                    derivedStateOf {
+                        scrollState.value.toFloat() / scrollState.maxValue
+                    }
+                }
+
+                val alpha by animateFloatAsState(targetValue = progress, label = "CodeBlockViewScrollAlpha")
+
+                // Draw a fading edge gradient at the left and right of the code block, to hint that it is horizontally scrollable.
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(ElementTheme.colors.bgSubtleTertiary.copy(alpha = alpha), Color.Transparent),
+                                startX = 0f,
+                                endX = CodeBlockFadingEdgeWidth.toPx(),
+                            )
+                        )
+                )
+
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(Color.Transparent, ElementTheme.colors.bgSubtleTertiary.copy(alpha = 1f - alpha)),
+                                startX = scrollState.viewportSize - CodeBlockFadingEdgeWidth.toPx(),
+                                endX = scrollState.viewportSize.toFloat(),
+                            )
+                        )
+                )
+            }
+        }
+        HorizontalDivider(color = ElementTheme.colors.borderInteractiveSecondary)
+        CodeBlockCopyButton(onClick = ::copyCode)
+    }
+}
+
+@Composable
+private fun CodeBlockCopyButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            modifier = Modifier.size(20.dp),
+            imageVector = CompoundIcons.Copy(),
+            contentDescription = null,
+            tint = ElementTheme.colors.iconSecondary,
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = stringResource(CommonStrings.action_copy),
+            style = ElementTheme.typography.fontBodyMdRegular,
+            color = ElementTheme.colors.textSecondary,
+        )
     }
 }
 
@@ -432,7 +495,11 @@ private fun MentionPill(
             .fillMaxSize()
             .clip(RoundedCornerShape(percent = 50))
             .background(backgroundColor)
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = null,
+                indication = ripple(focusRingShape = RoundedCornerShape(percent = 50)),
+                onClick = onClick,
+            )
             .padding(horizontal = PillPaddingHorizontal, vertical = PillPaddingVertical),
         contentAlignment = Alignment.Center,
     ) {
@@ -484,8 +551,8 @@ private fun buildMentionInlineContent(
     layoutDirection: LayoutDirection,
 ): ImmutableMap<String, InlineTextContent> {
     return mentions.mapValues { (id, mention) ->
-        val displayText = displayTexts[id] ?: mention.displayText
-        val textSize = PillTextSizeCache.getOrMeasure(displayText, pillTextStyle, density, layoutDirection, textMeasurer)
+        val formattedText = mention.pillText(displayTexts[id] ?: mention.displayText)
+        val textSize = PillTextSizeCache.getOrMeasure(formattedText, pillTextStyle, density, layoutDirection, textMeasurer)
         val width = with(density) { textSize.width.toDp() + PillPaddingHorizontal * 2 }
         val height = with(density) { textSize.height.toDp() + PillPaddingVertical * 2 }
         InlineTextContent(
@@ -496,7 +563,7 @@ private fun buildMentionInlineContent(
             ),
         ) {
             MentionPill(
-                displayText = displayText,
+                displayText = formattedText,
                 isCurrentUser = mention is MentionNodeContent.User && mention.userId == context.currentUserId,
                 onClick = { context.onMentionClick(mention) },
             )
@@ -631,3 +698,23 @@ private val InlineCodeHorizontalPadding: Dp = 2.dp
 
 /** The width of the fading edge gradient drawn at the left and right of a [CodeBlockView]. */
 private val CodeBlockFadingEdgeWidth: Dp = 32.dp
+
+/**
+ * Returns the text to display in the mention pill for this [MentionNodeContent]: [displayText] truncated to
+ * [MAX_MENTION_PILL_TEXT_LENGTH] characters, prefixed with a message indicator if the mention links to an event.
+ */
+internal fun MentionNodeContent.pillText(displayText: String): String {
+    val leadingContent = if (this is MentionNodeContent.Room && eventId != null) EVENT_LINK_PILL_PREFIX else ""
+    val truncatedText = if (displayText.length > MAX_MENTION_PILL_TEXT_LENGTH) {
+        // Don't split a surrogate pair (i.e. an emoji) in half
+        val endIndex = if (displayText[MAX_MENTION_PILL_TEXT_LENGTH - 1].isHighSurrogate()) {
+            MAX_MENTION_PILL_TEXT_LENGTH - 1
+        } else {
+            MAX_MENTION_PILL_TEXT_LENGTH
+        }
+        displayText.take(endIndex) + "…"
+    } else {
+        displayText
+    }
+    return leadingContent + truncatedText
+}

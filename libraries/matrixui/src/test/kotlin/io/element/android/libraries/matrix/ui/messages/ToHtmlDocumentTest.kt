@@ -45,13 +45,26 @@ class ToHtmlDocumentTest : RobolectricTest() {
     }
 
     @Test
-    fun `toHtmlDocument - renders heading tags as bold paragraphs`() {
+    fun `toHtmlDocument - keeps the heading tags`() {
         val body = FormattedBody(
             format = MessageFormat.HTML,
             body = "<h4>Title</h4>submitted by someone"
         )
 
         val document = body.toHtmlDocument(permalinkParser = FakePermalinkParser())
+        document?.withHeadingsAsBoldParagraphs()
+
+        assertThat(document?.select("h4")?.text()).isEqualTo("Title")
+    }
+
+    @Test
+    fun `withHeadingsAsBoldParagraphs - renders heading tags as bold paragraphs`() {
+        val body = FormattedBody(
+            format = MessageFormat.HTML,
+            body = "<h4>Title</h4>submitted by someone"
+        )
+
+        val document = body.toHtmlDocument(permalinkParser = FakePermalinkParser())?.withHeadingsAsBoldParagraphs()
 
         assertThat(document?.select("h1, h2, h3, h4, h5, h6")).isEmpty()
         assertThat(document?.body()?.html()).contains("<p><b>Title</b></p>")
@@ -59,13 +72,13 @@ class ToHtmlDocumentTest : RobolectricTest() {
     }
 
     @Test
-    fun `toHtmlDocument - keeps the text of every heading level`() {
+    fun `withHeadingsAsBoldParagraphs - keeps the text of every heading level`() {
         val body = FormattedBody(
             format = MessageFormat.HTML,
             body = "<h1>One</h1><h2>Two</h2><h3>Three</h3><h4>Four</h4><h5>Five</h5><h6>Six</h6>"
         )
 
-        val document = body.toHtmlDocument(permalinkParser = FakePermalinkParser())
+        val document = body.toHtmlDocument(permalinkParser = FakePermalinkParser())?.withHeadingsAsBoldParagraphs()
 
         assertThat(document?.select("h1, h2, h3, h4, h5, h6")).isEmpty()
         assertThat(document?.select("p")).hasSize(6)
@@ -148,6 +161,7 @@ class ToHtmlDocumentTest : RobolectricTest() {
         assertThat(document?.getElementsByTag("summary")).isEmpty()
         assertThat(document?.getElementsByTag("p")?.map { it.text() }).containsExactly("Summary example")
         assertThat(document?.text()).isEqualTo("Summary example Text inside details")
+        assertThat(document?.body()?.wholeText()).isEqualTo("Summary exampleText inside details")
     }
 
     @Test
@@ -223,7 +237,7 @@ class ToHtmlDocumentTest : RobolectricTest() {
     fun `toHtmlDocument - returns null if the body only contains unsupported tags`() {
         val body = FormattedBody(
             format = MessageFormat.HTML,
-            body = "<img data-mx-emoticon src=\"mxc://matrix.org/anImage\" height=\"32\" width=\"32\" alt=\"\uD83D\uDE1C\" />"
+            body = """<img data-mx-emoticon src="mxc://matrix.org/anImage" height="32" width="32" alt="😜" />"""
         )
 
         val document = body.toHtmlDocument(permalinkParser = FakePermalinkParser())
@@ -235,11 +249,23 @@ class ToHtmlDocumentTest : RobolectricTest() {
     fun `toHtmlDocument - returns a Document if some text survives next to unsupported tags`() {
         val body = FormattedBody(
             format = MessageFormat.HTML,
-            body = "Look at this <img src=\"mxc://matrix.org/anImage\" alt=\"cat\" />!"
+            body = """Look at this <img src="mxc://matrix.org/anImage" alt="cat" />!"""
         )
 
         val document = body.toHtmlDocument(permalinkParser = FakePermalinkParser())
 
         assertThat(document?.text()).isEqualTo("Look at this !")
+    }
+
+    @Test
+    fun `toHtmlDocument - keeps the mx-reply element so its contents can be stripped later`() {
+        val body = FormattedBody(
+            format = MessageFormat.HTML,
+            body = "<mx-reply><blockquote>In reply to</blockquote></mx-reply>Hello world"
+        )
+
+        val document = body.toHtmlDocument(permalinkParser = FakePermalinkParser())
+
+        assertThat(document?.getElementsByTag("mx-reply")?.single()?.text()).isEqualTo("In reply to")
     }
 }

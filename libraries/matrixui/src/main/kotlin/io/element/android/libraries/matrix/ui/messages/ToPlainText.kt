@@ -80,7 +80,7 @@ fun Document.toPlainText(): String = toAnnotatedText().text
  */
 fun Document.toAnnotatedText(): AnnotatedString {
     val visitor = AnnotatedTextNodeVisitor()
-    traverse(visitor)
+    withHeadingsAsBoldParagraphs().traverse(visitor)
     return visitor.build()
 }
 
@@ -93,6 +93,10 @@ private fun Element.spanStyle(): SpanStyle? = when (tagName().lowercase()) {
     "i", "em" -> SpanStyle(fontStyle = FontStyle.Italic)
     "code" -> SpanStyle(fontFamily = FontFamily.Monospace)
     else -> null
+}
+
+private fun Node.isDirectlyFollowedByText(): Boolean {
+    return (nextSibling() as? TextNode)?.wholeText?.firstOrNull()?.isWhitespace() == false
 }
 
 private class AnnotatedTextNodeVisitor : NodeVisitor {
@@ -133,13 +137,15 @@ private class AnnotatedTextNodeVisitor : NodeVisitor {
     }
 
     override fun tail(node: Node, depth: Int) {
-        fun nodeIsBlockButNotLastOne(node: Node) = node is Element && node.isBlock && node.lastElementSibling() !== node
-        fun nodeIsLineBreak(node: Node) = node.nodeName().lowercase() == "br"
+        fun nodeIsBlockButNotLastOne(candidate: Node) = candidate is Element && candidate.isBlock && candidate.lastElementSibling() !== candidate
+        fun nodeIsLineBreak(candidate: Node) = candidate.nodeName().lowercase() == "br"
         if ((node as? Element)?.spanStyle() != null) {
             builder.pop()
         }
         if (nodeIsBlockButNotLastOne(node) || nodeIsLineBreak(node)) {
             append("\n")
+        } else if (node is Element && node.isBlock && node.isDirectlyFollowedByText()) {
+            append(" ")
         }
     }
 

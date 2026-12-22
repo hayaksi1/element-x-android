@@ -33,6 +33,7 @@ import io.element.android.libraries.matrix.api.permalink.PermalinkData
 import io.element.android.libraries.matrix.api.permalink.PermalinkParser
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -52,6 +53,12 @@ class DefaultHtmlMessageParser(
 ) : HtmlMessageParser {
     override fun parse(document: Document): DocumentNode {
         return DocumentNode(children = parseBlocks(document.body()))
+    }
+
+    override fun formatPlainText(text: String): DocumentNode? {
+        if (text.isBlank()) return null
+        val pillifiedText = AnnotatedString(text).pillify(emptyMap(), permalinkParser, permalinkBuilder)
+        return DocumentNode(children = persistentListOf(ParagraphNode(text = pillifiedText.text, inlineContent = pillifiedText.inlineContent)))
     }
 
     /**
@@ -86,12 +93,23 @@ class DefaultHtmlMessageParser(
 
     private fun parseBlock(element: Element): BlockNode? = when (val tag = element.tagName()) {
         TAG_P -> buildParagraph(element.childNodes())
-        TAG_PRE -> CodeBlockNode(code = element.wholeText().trimEnd('\n'))
+        TAG_PRE -> CodeBlockNode(
+            code = element.wholeText().trimEnd('\n'),
+            language = element.codeLanguage(),
+        )
         TAG_BLOCKQUOTE -> QuoteNode(children = parseBlocks(element))
         TAG_UL -> buildList(element, ordered = false)
         TAG_OL -> buildList(element, ordered = true)
         in HEADER_TAGS -> buildHeader(element, level = tag.removePrefix("h").toInt())
         else -> null
+    }
+
+    private fun Element.codeLanguage(): String? {
+        return selectFirst("code")
+            ?.classNames()
+            ?.firstOrNull { it.startsWith(LANGUAGE_CLASS_PREFIX) }
+            ?.removePrefix(LANGUAGE_CLASS_PREFIX)
+            ?.takeIf { it.isNotBlank() }
     }
 
     private fun buildList(element: Element, ordered: Boolean): ListNode {
@@ -212,13 +230,14 @@ class DefaultHtmlMessageParser(
                     // A link to a specific event is a regular link, not a mention pill.
                     null
                 }
-                else -> null
+                is PermalinkData.FallbackLink,
+                is PermalinkData.RoomEmailInviteLink -> null
             }
         }
 
         fun build(): Result? {
             val text = builder.toAnnotatedString()
-            if (text.isBlank() && mentions.isEmpty()) return null
+            if (text.isBlank()) return null
             // Turn any mention in the raw text (not an `<a>` tag) into a pill too
             val pillified = text.pillify(mentions, permalinkParser, permalinkBuilder)
             return Result(
@@ -244,6 +263,7 @@ private val BLOCK_TAGS = setOf(TAG_P, TAG_PRE, TAG_BLOCKQUOTE, TAG_UL, TAG_OL) +
 
 private const val TAG_P = "p"
 private const val TAG_PRE = "pre"
+private const val LANGUAGE_CLASS_PREFIX = "language-"
 private const val TAG_BLOCKQUOTE = "blockquote"
 private const val TAG_UL = "ul"
 private const val TAG_OL = "ol"
