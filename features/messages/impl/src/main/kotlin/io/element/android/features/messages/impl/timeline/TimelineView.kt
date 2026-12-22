@@ -366,7 +366,11 @@ fun TimelineView(
             PaginateNearLoadingIndicators(
                 lazyListState = lazyListState,
                 timelineItems = state.timelineItems,
-                onPaginate = { direction -> state.eventSink(TimelineEvent.LoadMore(direction)) },
+                onPaginate = { direction ->
+                    if (direction !in state.paginationFailures) {
+                        state.eventSink(TimelineEvent.LoadMore(direction))
+                    }
+                },
             )
 
             TimelineScrollHelper(
