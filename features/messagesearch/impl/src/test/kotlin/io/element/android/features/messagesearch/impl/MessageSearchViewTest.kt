@@ -13,9 +13,14 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import org.junit.Test
@@ -95,5 +100,30 @@ class MessageSearchViewTest : RobolectricTest() {
         assertThat(idle.displayLoadMoreIndicator).isFalse()
         assertThat(idle.copy(isPaginating = true).displayLoadMoreIndicator).isTrue()
         assertThat(idle.copy(isPaginating = true, endReached = true).displayLoadMoreIndicator).isFalse()
+    }
+
+    @Test
+    fun `typing and clearing the query emit the expected events`() = runAndroidComposeUiTest<ComponentActivity> {
+        val queries = mutableListOf<String>()
+        setContent {
+            MessageSearchView(
+                state = aMessageSearchState(
+                    eventSink = { event ->
+                        if (event is MessageSearchEvents.QueryChanged) {
+                            queries += event.query
+                        }
+                    },
+                ),
+                onResultClick = {},
+                onBackClick = {},
+            )
+        }
+
+        onNodeWithTag(TestTags.searchTextField.value).performTextInput("hello")
+        waitForIdle()
+        onNodeWithContentDescription(activity!!.getString(CommonStrings.action_clear)).performClick()
+        waitForIdle()
+
+        assertThat(queries).containsExactly("hello", "").inOrder()
     }
 }
