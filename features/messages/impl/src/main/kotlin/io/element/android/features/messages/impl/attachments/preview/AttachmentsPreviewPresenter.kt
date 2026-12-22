@@ -67,7 +67,7 @@ import java.io.File
 class AttachmentsPreviewPresenter(
     @Assisted private val attachments: ImmutableList<Attachment>,
     @Assisted private val onDoneListener: OnDoneListener,
-    @Assisted timelineMode: Timeline.Mode,
+    @Assisted private val timelineMode: Timeline.Mode,
     @Assisted private val inReplyToEventId: EventId?,
     @Assisted private val caption: String?,
     mediaSenderFactory: MediaSenderFactory,

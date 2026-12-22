@@ -1178,7 +1178,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
         presenter.test {
             skipItems(1)
             val initialState = awaitItem()
-            assertThat(initialState.textEditorState.messageMarkdown(FakePermalinkBuilder())).isEqualTo(A_CAPTION)
+            assertThat(initialState.textEditorState.messageMarkdown(FakeMentionLinkBuilder())).isEqualTo(A_CAPTION)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -1189,7 +1189,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
         presenter.test {
             skipItems(1)
             val initialState = awaitItem()
-            assertThat(initialState.textEditorState.messageMarkdown(FakePermalinkBuilder())).isEmpty()
+            assertThat(initialState.textEditorState.messageMarkdown(FakeMentionLinkBuilder())).isEmpty()
             cancelAndIgnoreRemainingEvents()
         }
     }
