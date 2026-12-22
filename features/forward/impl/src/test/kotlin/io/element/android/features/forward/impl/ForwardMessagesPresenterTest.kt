@@ -15,16 +15,15 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
-import io.element.android.libraries.matrix.api.timeline.Timeline
-import io.element.android.libraries.matrix.api.timeline.TimelineProvider
+import io.element.android.libraries.matrix.api.room.CreateTimelineParams
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
+import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.matrix.test.room.aRoomSummary
 import io.element.android.libraries.matrix.test.timeline.FakeTimeline
-import io.element.android.libraries.matrix.test.timeline.LiveTimelineProvider
 import io.element.android.tests.testutils.WarmUpRule
 import io.element.android.tests.testutils.lambda.lambdaRecorder
-import kotlinx.coroutines.flow.MutableStateFlow
+import io.element.android.tests.testutils.lambda.value
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -51,11 +50,19 @@ class ForwardMessagesPresenterTest {
         val forwardEventsLambda = lambdaRecorder { _: List<EventId>, _: List<RoomId> ->
             Result.success(Unit)
         }
-        val timeline = FakeTimeline().apply {
-            this.forwardEventsLambda = forwardEventsLambda
+        val timelines = mutableListOf<FakeTimeline>()
+        val createTimelineResult = lambdaRecorder { _: CreateTimelineParams ->
+            Result.success(
+                FakeTimeline().apply {
+                    this.forwardEventsLambda = forwardEventsLambda
+                }.also { timelines.add(it) }
+            )
         }
-        val room = FakeJoinedRoom(liveTimeline = timeline)
-        val presenter = createForwardMessagesPresenter(fakeRoom = room)
+        val room = FakeJoinedRoom(createTimelineResult = createTimelineResult)
+        val presenter = createForwardMessagesPresenter(
+            eventIds = listOf(AN_EVENT_ID, AN_EVENT_ID_2),
+            fakeRoom = room,
+        )
         moleculeFlow(RecompositionMode.Immediate) {
             presenter.present()
         }.test {
@@ -66,7 +73,15 @@ class ForwardMessagesPresenterTest {
             assertThat(forwardingState.forwardAction.isLoading()).isTrue()
             val successfulForwardState = awaitItem()
             assertThat(successfulForwardState.forwardAction).isEqualTo(AsyncAction.Success(listOf(summary.roomId)))
-            forwardEventsLambda.assertions().isCalledOnce()
+            createTimelineResult.assertions().isCalledExactly(2).withSequence(
+                listOf(value(CreateTimelineParams.Focused(AN_EVENT_ID))),
+                listOf(value(CreateTimelineParams.Focused(AN_EVENT_ID_2))),
+            )
+            forwardEventsLambda.assertions().isCalledExactly(2).withSequence(
+                listOf(value(listOf(AN_EVENT_ID)), value(listOf(summary.roomId))),
+                listOf(value(listOf(AN_EVENT_ID_2)), value(listOf(summary.roomId))),
+            )
+            assertThat(timelines.map { it.closeCounter }).containsExactly(1, 1)
         }
     }
 
@@ -78,7 +93,7 @@ class ForwardMessagesPresenterTest {
         val timeline = FakeTimeline().apply {
             this.forwardEventsLambda = forwardEventsLambda
         }
-        val room = FakeJoinedRoom(liveTimeline = timeline)
+        val room = FakeJoinedRoom(createTimelineResult = { Result.success(timeline) })
         val presenter = createForwardMessagesPresenter(fakeRoom = room)
         moleculeFlow(RecompositionMode.Immediate) {
             presenter.present()
@@ -93,20 +108,20 @@ class ForwardMessagesPresenterTest {
             failedForwardState.eventSink(ForwardMessagesEvent.ClearError)
             assertThat(awaitItem().forwardAction.isUninitialized()).isTrue()
             forwardEventsLambda.assertions().isCalledOnce()
+            assertThat(timeline.closeCounter).isEqualTo(1)
         }
     }
 
     @Test
-    fun `present - a forward that never completes can be cancelled`() = runTest {
+    fun `present - a forward in progress can be cancelled`() = runTest {
         val forwardEventsLambda = lambdaRecorder { _: List<EventId>, _: List<RoomId> ->
             Result.success(Unit)
         }
         val timeline = FakeTimeline().apply {
             this.forwardEventsLambda = forwardEventsLambda
         }
-        // No timeline is active yet, so the forward suspends until one is
-        val activeTimeline = MutableStateFlow<Timeline?>(null)
-        val presenter = createForwardMessagesPresenter(timelineProvider = { activeTimeline })
+        val room = FakeJoinedRoom(createTimelineResult = { Result.success(timeline) })
+        val presenter = createForwardMessagesPresenter(fakeRoom = room)
         moleculeFlow(RecompositionMode.Immediate) {
             presenter.present()
         }.test {
@@ -116,8 +131,6 @@ class ForwardMessagesPresenterTest {
             assertThat(forwardingState.forwardAction.isLoading()).isTrue()
             forwardingState.eventSink(ForwardMessagesEvent.Cancel)
             assertThat(awaitItem().forwardAction.isUninitialized()).isTrue()
-            // A timeline becoming available must not resurrect the cancelled forward
-            activeTimeline.value = timeline
             advanceUntilIdle()
             forwardEventsLambda.assertions().isNeverCalled()
             ensureAllEventsConsumed()
@@ -128,9 +141,8 @@ class ForwardMessagesPresenterTest {
 fun TestScope.createForwardMessagesPresenter(
     eventIds: List<EventId> = listOf(AN_EVENT_ID),
     fakeRoom: FakeJoinedRoom = FakeJoinedRoom(),
-    timelineProvider: TimelineProvider = LiveTimelineProvider(fakeRoom),
 ) = ForwardMessagesPresenter(
     eventIds = eventIds,
-    timelineProvider = timelineProvider,
+    room = fakeRoom,
     sessionCoroutineScope = this,
 )
