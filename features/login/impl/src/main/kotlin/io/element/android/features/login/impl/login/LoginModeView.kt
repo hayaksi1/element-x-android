@@ -9,6 +9,7 @@
 package io.element.android.features.login.impl.login
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -41,9 +42,9 @@ fun LoginModeView(
             when (val error = loginMode.error) {
                 is ChangeServerError -> {
                     when (error) {
-                        ChangeServerError.InvalidServer ->
+                        is ChangeServerError.InvalidServer ->
                             ErrorDialog(
-                                content = stringResource(R.string.screen_change_server_error_invalid_homeserver),
+                                content = invalidHomeserverMessage(error.supportContact),
                                 onSubmit = onClearError,
                             )
                         is ChangeServerError.UnsupportedServer -> {
@@ -140,5 +141,16 @@ internal fun LoginModeViewPreview(@PreviewParameter(LoginModeViewErrorPreviewPar
             onOAuthDetails = {},
             onNeedLoginPassword = {},
         )
+    }
+}
+
+@Composable
+@ReadOnlyComposable
+private fun invalidHomeserverMessage(supportContact: String?): String {
+    val message = stringResource(R.string.screen_change_server_error_invalid_homeserver)
+    return if (supportContact == null) {
+        message
+    } else {
+        message + "\n\n" + stringResource(R.string.screen_change_server_error_contact_admin, supportContact)
     }
 }
