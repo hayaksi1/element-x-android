@@ -63,6 +63,7 @@ fun aPinUnlockState(
     biometricUnlockResult: BiometricAuthenticator.AuthenticationResult? = null,
     isUnlocked: Boolean = false,
     signOutAction: AsyncAction<Unit> = AsyncAction.Uninitialized,
+    isPinKeypadShuffled: Boolean = false,
 ) = PinUnlockState(
     canNavigateBack = canNavigateBack,
     pinTextFieldState = TextFieldState(pinEntry),
@@ -74,5 +75,6 @@ fun aPinUnlockState(
     signOutAction = signOutAction,
     biometricUnlockResult = biometricUnlockResult,
     isUnlocked = isUnlocked,
+    isPinKeypadShuffled = isPinKeypadShuffled,
     eventSink = {}
 )
