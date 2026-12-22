@@ -855,6 +855,7 @@ internal fun MessagesViewSelectionModePreview() = ElementPreview {
         customReactionBottomSheet = {},
         composerEmojiPicker = {},
         onThreadsListClick = {},
+        onSearchClick = {},
     )
 }
 

@@ -48,7 +48,6 @@ import io.element.android.libraries.matrix.api.permalink.PermalinkData
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.errors.FocusEventException
 import io.element.android.libraries.matrix.api.timeline.Timeline
-import io.element.android.libraries.matrix.api.timeline.TimelineProvider
 import io.element.android.libraries.matrix.api.timeline.item.TimelineItemDebugInfo
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.test.A_THREAD_ID
@@ -135,12 +134,12 @@ class ThreadedMessagesNodeTest : RobolectricTest() {
 
 private class FakeThreadedMessagesNodeCallback : ThreadedMessagesNode.Callback {
     override fun handleEventClick(timelineMode: Timeline.Mode, event: TimelineItem.Event, canUseOverlay: Boolean) = false
-    override fun handleGalleryItemClick(timelineMode: Timeline.Mode, event: TimelineItem.Event, galleryItemIndex: Int, canUseOverlay: Boolean) = false
-    override fun navigateToPreviewAttachments(attachments: ImmutableList<Attachment>, inReplyToEventId: EventId?) = Unit
+    override fun handleGalleryItemClick(event: TimelineItem.Event, galleryItemIndex: Int, canUseOverlay: Boolean) = false
+    override fun navigateToPreviewAttachments(attachments: ImmutableList<Attachment>, inReplyToEventId: EventId?, caption: String?) = Unit
     override fun navigateToRoomMemberDetails(userId: UserId) = Unit
     override fun handlePermalinkClick(data: PermalinkData) = Unit
     override fun navigateToEventDebugInfo(eventId: EventId?, debugInfo: TimelineItemDebugInfo) = Unit
-    override fun handleForwardEventClick(eventIds: List<EventId>, timelineProvider: TimelineProvider) = Unit
+    override fun handleForwardEventClick(eventIds: List<EventId>) = Unit
     override fun navigateToReportMessage(eventId: EventId, senderId: UserId) = Unit
     override fun navigateToSendLocation() = Unit
     override fun navigateToCreatePoll() = Unit

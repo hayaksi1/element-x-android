@@ -205,7 +205,7 @@ class RustMatrixClientFactory(
             .use { it.withOfflineMode() }
             .use { it.finish() }
 
-        innerMatrixClientFactory.create(
+        return innerMatrixClientFactory.create(
             sessionPaths = sessionData.getSessionPaths(),
             innerClient = client,
             innerSyncService = syncService,
