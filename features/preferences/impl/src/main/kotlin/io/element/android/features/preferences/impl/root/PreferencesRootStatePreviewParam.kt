@@ -84,6 +84,7 @@ open class PreferencesRootStatePreviewParam : PreviewParameterProvider<Preferenc
             ),
             // Message text at the largest size
             aPreferencesRootState(messageTextSize = MessageTextSize.MAX),
+            aPreferencesRootState(isMarkdownEnabled = false),
         )
 }
 
@@ -96,6 +97,7 @@ fun aPreferencesRootState(
     theme: ThemeOption = ThemeOption.System,
     availableThemeOptions: List<ThemeOption> = ThemeOption.entries,
     messageTextSize: Int = MessageTextSize.DEFAULT,
+    isMarkdownEnabled: Boolean = true,
     otherSessions: List<OtherAccount> = emptyList(),
     showAnalyticsSettings: Boolean = false,
     showDeveloperSettings: Boolean = false,
@@ -112,6 +114,7 @@ fun aPreferencesRootState(
     theme = theme,
     availableThemeOptions = availableThemeOptions.toImmutableList(),
     messageTextSize = messageTextSize,
+    isMarkdownEnabled = isMarkdownEnabled,
     isOtherAccountsSectionExpanded = isOtherAccountsSectionExpanded,
     otherSessions = otherSessions.toImmutableList(),
     showAnalyticsSettings = showAnalyticsSettings,

@@ -233,6 +233,10 @@ class MessageComposerPresenter(
             sessionPreferencesStore.isSendTypingNotificationsEnabled()
         }.collectAsState(initial = true)
 
+        val isMarkdownEnabled by remember {
+            sessionPreferencesStore.isMarkdownEnabled()
+        }.collectAsState(initial = true)
+
         LaunchedEffect(cameraPermissionState.permissionGranted) {
             if (cameraPermissionState.permissionGranted) {
                 // pendingEvent can only be one of the camera events, no need to list all the other MessageComposerEvents
@@ -298,6 +302,7 @@ class MessageComposerPresenter(
                         markdownTextEditorState = markdownTextEditorState,
                         richTextEditorState = richTextEditorState,
                         slashCommandAction = slashCommandAction,
+                        isMarkdownEnabled = isMarkdownEnabled,
                     )
                 }
                 is MessageComposerEvent.SendUri -> {
@@ -521,6 +526,7 @@ class MessageComposerPresenter(
         markdownTextEditorState: MarkdownTextEditorState,
         richTextEditorState: RichTextEditorState,
         slashCommandAction: MutableState<AsyncAction<Unit>>,
+        isMarkdownEnabled: Boolean,
     ) = launch {
         val message = currentComposerMessage(markdownTextEditorState, richTextEditorState, withMentions = true)
         val capturedMode = messageComposerContext.composerMode
@@ -591,7 +597,9 @@ class MessageComposerPresenter(
                 sendMessage(
                     body = message.markdown,
                     htmlBody = message.html,
-                    intentionalMentions = message.intentionalMentions
+                    intentionalMentions = message.intentionalMentions,
+                    // Only the plain composer produces markdown to interpret; the rich composer has already built the html.
+                    asPlainText = message.html == null && !isMarkdownEnabled,
                 )
             }
             is MessageComposerMode.Edit -> {
