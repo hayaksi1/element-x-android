@@ -27,11 +27,24 @@ import org.junit.Test
 
 class DefaultMessageSearchIndexerTest : RobolectricTest() {
     @Test
-    fun `an executing background sweep reports RUNNING, not paused`() = runTest {
+    fun `an executing background sweep does not read as the sweep of the user`() = runTest {
         val scheduler = FakeWorkManagerScheduler(
             workStateFlows = mutableMapOf(
                 WorkManagerRequestType.SEARCH_BACKFILL to MutableStateFlow(WorkActivityState.RUNNING),
                 WorkManagerRequestType.SEARCH_BACKFILL_USER to MutableStateFlow(WorkActivityState.NONE),
+            ),
+        )
+        val indexer = createIndexer(scheduler, backgroundScope)
+
+        assertThat(indexer.userSweepActivityFlow(A_SESSION_ID).first()).isEqualTo(MessageSearchSweepActivity.NONE)
+    }
+
+    @Test
+    fun `an executing user sweep reports RUNNING`() = runTest {
+        val scheduler = FakeWorkManagerScheduler(
+            workStateFlows = mutableMapOf(
+                WorkManagerRequestType.SEARCH_BACKFILL to MutableStateFlow(WorkActivityState.RUNNING),
+                WorkManagerRequestType.SEARCH_BACKFILL_USER to MutableStateFlow(WorkActivityState.RUNNING),
             ),
         )
         val indexer = createIndexer(scheduler, backgroundScope)
@@ -79,14 +92,14 @@ class DefaultMessageSearchIndexerTest : RobolectricTest() {
     }
 
     @Test
-    fun `cancelling a sweep cancels by the shared type`() = runTest {
+    fun `cancelling a sweep leaves the periodic background backfill scheduled`() = runTest {
         val cancelRecorder = lambdaRecorder<SessionId, WorkManagerRequestType?, Unit> { _, _ -> }
         val scheduler = FakeWorkManagerScheduler(cancelLambda = cancelRecorder)
         val indexer = createIndexer(scheduler, backgroundScope)
 
         indexer.cancelSweep(A_SESSION_ID)
 
-        cancelRecorder.assertions().isCalledOnce().with(value(A_SESSION_ID), value(WorkManagerRequestType.SEARCH_BACKFILL))
+        cancelRecorder.assertions().isCalledOnce().with(value(A_SESSION_ID), value(WorkManagerRequestType.SEARCH_BACKFILL_USER))
     }
 
     private fun createIndexer(

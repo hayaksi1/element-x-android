@@ -26,10 +26,7 @@ interface MessageSearchIndexer {
     fun cursorFlow(sessionId: SessionId): Flow<SearchBackfillCursor?>
 
     /**
-     * Live activity of the sweep, asymmetric by design: [MessageSearchSweepActivity.RUNNING] when
-     * *any* sweep executes (an executing background sweep is indexing all the same), but
-     * [MessageSearchSweepActivity.WAITING] only for a sweep the user asked for — the background one
-     * is enqueued on every client start, so counting it would read as "waiting" forever.
+     * Live activity of the sweep the user asked for. The periodic background backfill is not reported here.
      */
     fun userSweepActivityFlow(sessionId: SessionId): Flow<MessageSearchSweepActivity>
 
@@ -40,7 +37,7 @@ interface MessageSearchIndexer {
      */
     suspend fun startUserInitiatedSweep(sessionId: SessionId)
 
-    /** Cancels any backfill work for [sessionId], user-initiated or background. */
+    /** Cancels the sweep the user asked for, and leaves the periodic background backfill scheduled. */
     fun cancelSweep(sessionId: SessionId)
 }
 
